@@ -135,6 +135,25 @@ header h1 span{color:var(--correct)}
 .ex{display:flex;gap:4px;margin:6px 0}
 .ex .tile{--ts:34px}
 .handover{text-align:center}
+.tabs{display:flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;margin:0 0 14px}
+.tabs button{flex:1;border:none;background:none;padding:8px;border-radius:8px;font-weight:650;color:var(--muted)}
+.tabs button.on{background:var(--panel);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.box h3{font-size:.95rem;margin:16px 0 8px}
+.dist{display:flex;flex-direction:column;gap:4px}
+.dist .dr{display:flex;align-items:center;gap:8px;font-size:.85rem}
+.dist .dr span:first-child{width:16px;text-align:right;font-variant-numeric:tabular-nums}
+.dist .bar{background:var(--absent);color:#fff;font-weight:700;padding:2px 6px;border-radius:3px;text-align:right;min-width:24px;font-variant-numeric:tabular-nums}
+.dist .bar.hl{background:var(--correct)}
+.lb{width:100%;border-collapse:collapse;font-size:.88rem;font-variant-numeric:tabular-nums}
+.lb th{text-align:right;font-size:.72rem;color:var(--muted);font-weight:600;padding:4px;border-bottom:1px solid var(--line)}
+.lb td{text-align:right;padding:7px 4px;border-bottom:1px solid var(--line)}
+.lb th:nth-child(2),.lb td:nth-child(2){text-align:left;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb th:first-child,.lb td:first-child{text-align:center;width:28px}
+.lb td.pts{font-weight:800}
+.lb.lens th,.lb.lens td{text-align:right;width:25%;max-width:none}
+.lb.lens th:first-child,.lb.lens td:first-child{text-align:left}
+.empty{color:var(--muted);text-align:center;padding:20px 0;font-size:.92rem}
+.linkbtn{background:none;border:none;color:var(--muted);text-decoration:underline;font-size:.82rem;padding:4px}
 .handover .who{font-size:1.6rem;font-weight:800;margin:10px 0 16px}
 </style>
 </head>
@@ -143,7 +162,7 @@ header h1 span{color:var(--correct)}
   <header>
     <div class="hdr-left"><button class="iconbtn" id="homeBtn" title="Til menyen" hidden>‹ Meny</button></div>
     <h1>ORD<span>LE</span></h1>
-    <div class="hdr-right"><button class="iconbtn" id="helpBtn" title="Hvordan spille">?</button></div>
+    <div class="hdr-right"><button class="iconbtn" id="statsBtn" title="Statistikk og leaderboard">📊</button><button class="iconbtn" id="helpBtn" title="Hvordan spille">?</button></div>
   </header>
 
   <!-- MENY -->
@@ -318,6 +337,7 @@ $('#addPlayer').onclick = () => {
 };
 $('#soloBtn').onclick = () => startGame({mode:'solo', word:randomWord(settings.len), tries:settings.tries, time:settings.time, players:['Du']});
 $('#localBtn').onclick = () => {
+  resetBoard();
   const names = settings.players.map((n, i) => n.trim() || 'Spiller ' + (i+1));
   startGame({mode:'local', word:randomWord(settings.len), tries:settings.tries, time:settings.time, players:names});
 };
@@ -331,9 +351,10 @@ $('#chBtn').onclick = () => {
 $('#chCopy').onclick = () => copy($('#chLink').value);
 $('#homeBtn').onclick = () => {
   if(G && !G.over && G.mode !== 'online' && G.players.some(p => p.guesses.length) && !confirm('Avslutte spillet?')) return;
-  leaveNet(); G = null; closeModal(); history.replaceState(null, '', location.pathname); showScreen('menu');
+  leaveNet(); resetBoard(); G = null; closeModal(); history.replaceState(null, '', location.pathname); showScreen('menu');
 };
 $('#helpBtn').onclick = showHelp;
+$('#statsBtn').onclick = () => showStats('me');
 function showHelp(){
   const ex = (word, cls) => `<div class="ex">${[...word].map((c, i) => `<div class="tile ${cls[i]||''}">${c}</div>`).join('')}</div>`;
   openModal(`<h2>Hvordan spille</h2>
@@ -421,7 +442,7 @@ function afterGuess(p){
   if(G.mode === 'solo' || G.mode === 'challenge'){
     if(!p.done) return renderStatus();
     G.over = true; renderStatus();
-    if(G.mode === 'solo') recordStats(p);
+    recordStats(p);
     setTimeout(() => endSingle(p), p.won ? 900 : 400);
     if(p.won) toast(msgs[Math.min(p.guesses.length - 1, msgs.length - 1)]);
     return;
@@ -437,6 +458,7 @@ function afterGuess(p){
   }
   if(G.mode === 'online'){
     if(p.won) toast(msgs[Math.min(p.guesses.length - 1, msgs.length - 1)]);
+    if(p.done) recordStats(p);
     renderStatus(); checkNetDone();
   }
 }
@@ -447,11 +469,100 @@ function handover(){
   $('#readyBtn').onclick = () => { delete $('#modal').dataset.locked; closeModal(); render(); clockStart(); };
 }
 
-/* ---------- Statistikk (alene) ---------- */
+/* ---------- Statistikk og leaderboard (lagres i nettleseren) ---------- */
+function getStats(){
+  return Object.assign({played:0, won:0, streak:0, best:0, dist:{}, sumN:0, fastest:0, lens:{}, last:null}, store.get('ordle-stats', {}));
+}
 function recordStats(p){
-  const s = store.get('ordle-stats', {played:0, won:0, streak:0, best:0});
-  s.played++; if(p.won){ s.won++; s.streak++; s.best = Math.max(s.best, s.streak); } else s.streak = 0;
+  const s = getStats(), n = p.guesses.length;
+  s.played++;
+  const L = s.lens[G.len] || (s.lens[G.len] = {p:0, w:0}); L.p++;
+  if(p.won){
+    s.won++; s.streak++; s.best = Math.max(s.best, s.streak); L.w++;
+    s.dist[n] = (s.dist[n] || 0) + 1; s.sumN += n;
+    if(p.time && (!s.fastest || p.time < s.fastest)) s.fastest = p.time;
+    s.last = n;
+  } else { s.streak = 0; s.last = null; }
   store.set('ordle-stats', s);
+}
+const POINTS_WIN = 3, POINTS_SOLVE = 1;
+/* Leaderboardet gjelder bare økten som pågår (samme spillere / samme rom) og lagres ikke. */
+let BOARD = {};
+function resetBoard(){ BOARD = {}; }
+function recordBoard(rows){
+  if(rows.length < 2) return;
+  if(G.mode === 'online' && !NET.host) return; // verten fører leaderboardet og sender det ut
+  const b = BOARD;
+  const firsts = firstPlace(rows);
+  for(const r of rows){
+    const k = r.name.trim().toLowerCase(); if(!k) continue;
+    const e = b[k] || (b[k] = {name:r.name.trim(), played:0, wins:0, solved:0, sumN:0, fastest:0, points:0});
+    e.name = r.name.trim(); e.played++;
+    if(r.won){ e.solved++; e.sumN += r.n; e.points += POINTS_SOLVE; }
+    if(firsts.includes(r)){ e.wins++; e.points += POINTS_WIN - POINTS_SOLVE; }
+    if(r.won && r.time && G.mode === 'online' && (!e.fastest || r.time < e.fastest)) e.fastest = r.time;
+  }
+  if(G.mode === 'online') broadcast({t:'board', b});
+}
+function firstPlace(rows){
+  const w = rows.filter(r => r.won); if(!w.length) return [];
+  const best = Math.min(...w.map(r => r.n));
+  let top = w.filter(r => r.n === best);
+  if(G.mode === 'online' && top.length > 1){ const t = Math.min(...top.map(r => r.time || Infinity)); top = top.filter(r => (r.time || Infinity) === t); }
+  return top;
+}
+const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+const secs = ms => ms ? (ms < 60000 ? (ms / 1000).toFixed(1) + ' s' : fmt(ms)) : '–';
+function statTiles(s){
+  return `<div class="stats"><div><b>${s.played}</b><span>Spilt</span></div><div><b>${pct(s.won, s.played)}</b><span>Vunnet %</span></div><div><b>${s.streak}</b><span>På rad</span></div><div><b>${s.best}</b><span>Beste rekke</span></div></div>`;
+}
+function showStats(tab){
+  const s = getStats();
+  let body = '';
+  if(tab === 'me'){
+    if(!s.played) body = `<p class="empty">Ingen spill ennå. Spill alene, en utfordring eller online for å få statistikk.</p>`;
+    else {
+      const keys = Object.keys(s.dist).map(Number), maxN = Math.max(6, ...keys), maxC = Math.max(1, ...Object.values(s.dist));
+      let dist = '';
+      for(let i = 1; i <= maxN; i++){
+        const c = s.dist[i] || 0;
+        dist += `<div class="dr"><span>${i}</span><div class="bar${s.last === i ? ' hl' : ''}" style="width:${Math.max(7, 100 * c / maxC)}%">${c}</div></div>`;
+      }
+      const lens = Object.entries(s.lens).sort((a, b) => a[0] - b[0])
+        .map(([l, v]) => `<tr><td>${l}</td><td>${v.p}</td><td>${v.w}</td><td>${pct(v.w, v.p)} %</td></tr>`).join('');
+      body = `${statTiles(s)}
+        <div class="stats"><div><b>${s.won ? (s.sumN / s.won).toFixed(1) : '–'}</b><span>Snitt forsøk</span></div><div><b>${secs(s.fastest)}</b><span>Raskeste løsning</span></div></div>
+        <h3>Gjetningsfordeling</h3><div class="dist">${dist}</div>
+        <h3>Per ordlengde</h3><table class="lb lens"><tr><th>Bokstaver</th><th>Spilt</th><th>Vunnet</th><th>Vunnet %</th></tr>${lens}</table>
+        <p class="small" style="margin-top:12px">Gjelder spill alene, utfordringer og online.</p>`;
+    }
+  } else {
+    const b = Object.values(BOARD)
+      .sort((x, y) => (y.points - x.points) || (y.wins - x.wins) || (pct(y.solved, y.played) - pct(x.solved, x.played)) || x.name.localeCompare(y.name));
+    if(!b.length) body = `<p class="empty">Ingen runder i denne økten ennå. Spill med flere på samme enhet eller online, så fylles leaderboardet opp runde for runde.</p>`;
+    else {
+      let place = 0, prev = null;
+      const rows = b.map((e, i) => {
+        if(e.points !== prev) place = i + 1; prev = e.points;
+        const medal = ['🥇','🥈','🥉'][place - 1] || place;
+        return `<tr><td>${medal}</td><td>${esc(e.name)}</td><td class="pts">${e.points}</td><td>${e.wins}</td><td>${e.played}</td><td>${pct(e.solved, e.played)} %</td><td>${e.solved ? (e.sumN / e.solved).toFixed(1) : '–'}</td></tr>`;
+      }).join('');
+      body = `<table class="lb"><tr><th></th><th>Navn</th><th>Poeng</th><th>Seire</th><th>Runder</th><th>Løst</th><th>Snitt</th></tr>${rows}</table>
+        <p class="small" style="margin-top:12px">${POINTS_WIN} poeng for å vinne en runde, ${POINTS_SOLVE} poeng for å løse ordet. Snitt = gjennomsnittlig antall forsøk. Gjelder bare denne økten og nullstilles når du går tilbake til menyen.</p>`;
+    }
+  }
+  openModal(`<div class="tabs"><button data-tab="me" class="${tab === 'me' ? 'on' : ''}">Mine stats</button><button data-tab="lb" class="${tab === 'lb' ? 'on' : ''}">Leaderboard</button></div>
+    ${body}
+    <div class="btns" style="margin-top:14px"><button class="btn" id="closeStats">Lukk</button></div>
+    ${tab === 'me' && s.played ? `<div style="text-align:center;margin-top:8px"><button class="linkbtn" id="resetStats">Nullstill min statistikk</button></div>` : ''}`);
+  document.querySelectorAll('[data-tab]').forEach(x => x.onclick = () => showStats(x.dataset.tab));
+  $('#closeStats').onclick = closeModal;
+  const rs = $('#resetStats');
+  if(rs) rs.onclick = () => {
+    if(!confirm('Slette all statistikken din?')) return;
+    try{ localStorage.removeItem('ordle-stats'); }catch{}
+    showStats(tab);
+  };
 }
 
 /* ---------- Slutt-dialoger ---------- */
@@ -460,14 +571,15 @@ function shareText(p){
   return `Ordle ${G.len} bokstaver ${p.won ? p.guesses.length : 'X'}/${G.tries}\n` + p.results.map(r => r.map(x => e[x]).join('')).join('\n');
 }
 function endSingle(p){
-  const s = store.get('ordle-stats', null);
-  const stats = G.mode === 'solo' && s ? `<div class="stats"><div><b>${s.played}</b><span>Spilt</span></div><div><b>${Math.round(100 * s.won / s.played)}</b><span>Vunnet %</span></div><div><b>${s.streak}</b><span>På rad</span></div><div><b>${s.best}</b><span>Beste rekke</span></div></div>` : '';
+  const stats = statTiles(getStats());
   openModal(`<h2>${p.won ? 'Du klarte det!' : p.timeout ? 'Tiden er ute!' : 'Bedre lykke neste gang'}</h2>
     <p>${p.won ? `Du brukte ${p.guesses.length} av ${G.tries} forsøk.` : 'Ordet var:'}</p>
     <div class="word">${esc(G.word)}</div>${stats}
     <div class="btns"><button class="btn sec" id="shareBtn">Del resultat</button>
-    <button class="btn green" id="againBtn">${G.mode === 'challenge' ? 'Spill vanlig' : 'Nytt ord'}</button></div>`);
+    <button class="btn green" id="againBtn">${G.mode === 'challenge' ? 'Spill vanlig' : 'Nytt ord'}</button></div>
+    <div style="text-align:center;margin-top:8px"><button class="linkbtn" id="moreStats">Se all statistikk</button></div>`);
   $('#shareBtn').onclick = () => copy(shareText(p));
+  $('#moreStats').onclick = () => showStats('me');
   $('#againBtn').onclick = () => { history.replaceState(null, '', location.pathname); startGame({mode:'solo', word:randomWord(settings.len), tries:settings.tries, time:settings.time, players:['Du']}); };
 }
 function rankRows(list){
@@ -487,9 +599,12 @@ function endMulti(list){
   const top = winners.filter(r => r.n === best);
   const title = !winners.length ? 'Ingen klarte det!' : top.length > 1 && G.mode === 'local' ? 'Uavgjort!' : `${esc(G.mode === 'online' ? rankWinner(rows) : top[0].name)} vant!`;
   const isHost = G.mode !== 'online' || NET.host;
+  recordBoard(rows);
   openModal(`<h2>${title}</h2><p>Ordet var:</p><div class="word">${esc(G.word)}</div>
     <table class="rank">${rankRows(rows)}</table>
-    <div class="btns">${isHost ? `<button class="btn green" id="againBtn">Ny runde</button>` : `<p class="small">Venter på at verten starter en ny runde …</p>`}</div>`);
+    <div class="btns">${isHost ? `<button class="btn green" id="againBtn">Ny runde</button>` : `<p class="small">Venter på at verten starter en ny runde …</p>`}</div>
+    <div style="text-align:center;margin-top:8px"><button class="linkbtn" id="moreStats">Se leaderboard</button></div>`);
+  $('#moreStats').onclick = () => showStats('lb');
   if(isHost) $('#againBtn').onclick = () => {
     if(G.mode === 'online') return hostStartRound();
     startGame({mode:'local', word:randomWord(settings.len), tries:settings.tries, time:settings.time, players:G.players.map(p => p.name)});
@@ -606,7 +721,7 @@ function leaveNet(){
 }
 function hostRoom(tries = 0){
   const name = needName(); if(!name || !peerReady()) return;
-  leaveNet();
+  leaveNet(); resetBoard();
   NET.host = true; NET.code = randCode();
   const peer = NET.peer = new Peer(PREFIX + NET.code, {debug:0});
   peer.on('open', id => {
@@ -626,7 +741,7 @@ function hostRoom(tries = 0){
 function joinRoom(code){
   const name = needName(); if(!name || !peerReady()) return;
   code = code.trim().toUpperCase(); if(code.length !== 5) return toast('Romkoden har 5 tegn');
-  leaveNet(); NET.code = code;
+  leaveNet(); resetBoard(); NET.code = code;
   const peer = NET.peer = new Peer({debug:0});
   toast('Kobler til …');
   peer.on('open', id => {
@@ -651,6 +766,7 @@ function hostRecv(c, d){
     if(!NET.conns.includes(c)) NET.conns.push(c);
     NET.players[c.peer] = {name:String(d.name).slice(0, 16), results:[], done:false, won:false};
     if(NET.game) send(c, {t:'start', g:NET.game});
+    if(Object.keys(BOARD).length) send(c, {t:'board', b:BOARD});
     hostBroadcastPlayers();
   } else if(d.t === 'progress' && NET.players[c.peer]){
     Object.assign(NET.players[c.peer], pick(d));
@@ -665,6 +781,7 @@ function hostBroadcastPlayers(){
 function clientRecv(d){
   if(d.t === 'players'){ NET.players = d.players; if(!G && !$('#lobby').classList.contains('on')) showLobby(); onPlayers(); }
   else if(d.t === 'start') beginOnline(d.g);
+  else if(d.t === 'board' && d.b && typeof d.b === 'object') BOARD = d.b;
 }
 function onPlayers(){
   if($('#lobby').classList.contains('on')) renderLobby();

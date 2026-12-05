@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ordkjede – hold kjeden i gang</title>
+<meta name="description" content="Si et ord som begynner på slutten av det forrige før tiden renner ut. Spill mot datamaskinen, på samme enhet eller online.">
+<link rel="stylesheet" href="../felles.css">
+<style>
+#game{flex-direction:column}
+.pl-row{display:flex;gap:6px;padding:10px 12px 4px;flex:none;overflow-x:auto;justify-content:center;flex-wrap:wrap}
+.pcard{border:2px solid var(--line);border-radius:12px;padding:6px 10px;min-width:96px;text-align:center;background:var(--panel);transition:transform .2s}
+.pcard .nm{font-weight:700;font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}
+.pcard .lv{font-size:.8rem;letter-spacing:1px}
+.pcard .pt{font-size:.75rem;color:var(--muted)}
+.pcard.cur{transform:translateY(-2px);box-shadow:var(--shadow)}
+.pcard.out{opacity:.4}
+.stage{flex:none;text-align:center;padding:10px 16px 4px}
+.stage .lbl{font-size:.85rem;color:var(--muted)}
+.stage .last{font-size:1.25rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;min-height:1.6em;margin-top:2px}
+.stage .last em{font-style:normal;color:var(--correct)}
+.need{font-size:3.4rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase;line-height:1.1;color:var(--accent)}
+.bar{height:8px;border-radius:4px;background:var(--line);margin:10px auto 0;max-width:420px;overflow:hidden}
+.bar div{height:100%;background:var(--correct);width:100%;transition:width .2s linear}
+.bar.low div{background:var(--danger)}
+.typing{min-height:1.4em;color:var(--muted);font-size:.95rem;margin-top:6px;text-transform:uppercase;letter-spacing:.06em}
+.turn{font-weight:700;margin-top:8px}
+.inrow{display:flex;gap:8px;padding:8px 16px;flex:none;max-width:560px;margin:0 auto;width:100%}
+.inrow input{flex:1;min-width:0;font-size:1.2rem;text-transform:lowercase;padding:12px 14px}
+.inrow input.bad{animation:shake .4s;border-color:var(--danger)}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.chain{flex:1;min-height:0;overflow-y:auto;padding:4px 16px 12px;max-width:560px;margin:0 auto;width:100%}
+.chain li{display:flex;justify-content:space-between;align-items:center;padding:6px 4px;border-bottom:1px solid var(--line);font-size:.95rem}
+.chain li .w{font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.chain li.miss .w{color:var(--danger);font-weight:500;letter-spacing:0;text-transform:none}
+.chain ol{list-style:none;margin:0;padding:0}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="hdr-left"><a class="iconbtn" id="hubBtn" href="../">‹ Ordspill</a><button class="iconbtn" id="homeBtn" hidden>‹ Meny</button></div>
+    <h1>ORD<span>KJEDE</span></h1>
+    <div class="hdr-right"><button class="iconbtn" id="helpBtn" title="Hvordan spille">?</button></div>
+  </header>
+
+  <section class="screen menu on" id="menu">
+    <div class="card">
+      <h2>Regler</h2>
+      <div class="row"><label>Tid per tur</label><div class="seg" data-key="turn"><button data-v="10">10 s</button><button data-v="15">15 s</button><button data-v="20">20 s</button><button data-v="30">30 s</button></div></div>
+      <div class="row"><label>Liv</label><div class="seg" data-key="lives"><button data-v="1">1</button><button data-v="3">3</button><button data-v="5">5</button></div></div>
+      <div class="row"><label>Minst antall bokstaver</label><div class="seg" data-key="min"><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button></div></div>
+      <div class="row"><label>Kobling</label><div class="seg" data-key="link"><button data-v="1">Siste bokstav</button><button data-v="2">To siste</button></div></div>
+    </div>
+    <div class="card">
+      <h2>Spill online</h2>
+      <p>Lag et rom og del koden. Dere tar tur, og alle ser hva den som har turen, skriver.</p>
+      <input class="txt" id="netName" placeholder="Ditt navn" maxlength="16" style="margin-bottom:8px">
+      <div class="btns" style="margin-bottom:8px"><button class="btn" id="hostBtn">Lag rom</button></div>
+      <div class="linkbox" style="margin-top:0"><input class="txt" id="joinCode" placeholder="Romkode" maxlength="5" style="text-transform:uppercase"><button class="btn sec" id="joinBtn">Bli med</button></div>
+    </div>
+    <div class="card">
+      <h2>Flere på samme enhet</h2>
+      <p>Send telefonen rundt bordet, eller sett den midt på.</p>
+      <div class="plist" id="plist"></div>
+      <div class="btns"><button class="btn sec" id="addPlayer">+ Legg til spiller</button><button class="btn green" id="localBtn">Start</button></div>
+    </div>
+    <div class="card">
+      <h2>Mot datamaskinen</h2>
+      <div class="row"><label>Nivå</label><div class="seg" data-key="bot"><button data-v="lett">Lett</button><button data-v="middels">Middels</button><button data-v="vanskelig">Vanskelig</button></div></div>
+      <div class="btns" style="margin-top:6px"><button class="btn green" id="botBtn">Start spill</button></div>
+    </div>
+  </section>
+
+  <section class="screen lobby" id="lobby">
+    <div class="card" style="text-align:center">
+      <p style="margin-bottom:4px">Romkode</p>
+      <div class="code" id="roomCode">-----</div>
+      <div class="linkbox"><input class="txt" id="roomLink" readonly><button class="btn sec" id="roomCopy">Kopier</button></div>
+    </div>
+    <div class="card"><h2>Spillere</h2><ul class="players" id="lobbyPlayers"></ul></div>
+    <div class="card"><p id="lobbyInfo"></p><div class="btns"><button class="btn green" id="lobbyStart" hidden>Start spillet</button></div></div>
+  </section>
+
+  <section class="screen" id="game">
+    <div class="pl-row" id="plrow"></div>
+    <div class="stage">
+      <div class="lbl" id="lastLbl"></div>
+      <div class="last" id="last"></div>
+      <div class="lbl">Neste ord starter på</div>
+      <div class="need" id="need"></div>
+      <div class="bar" id="bar"><div></div></div>
+      <div class="turn" id="turn"></div>
+      <div class="typing" id="typing"></div>
+    </div>
+    <form class="inrow" id="form" autocomplete="off">
+      <input class="txt" id="wordIn" maxlength="24" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="Skriv et ord …">
+      <button class="btn green" id="sendBtn">Send</button>
+    </form>
+    <div class="chain"><ol id="chain"></ol></div>
+  </section>
+</div>
+
+<div class="toasts" id="toasts"></div>
+<div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
+
+<script src="../felles.js"></script>
+<script src="../../wordle/ord.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+<script>
+const settings = Object.assign({turn:15, lives:3, min:3, link:1, bot:'middels', players:['Spiller 1', 'Spiller 2']}, store.get('ordkjede-settings', {}));
+const save = () => store.set('ordkjede-settings', settings);
+const STARTS = 'abdefghiklmnoprstuv';
+const BOT = {lett:{fail:.22, min:3500, max:7000}, middels:{fail:.09, min:2500, max:5500}, vanskelig:{fail:.025, min:1500, max:3500}};
+
+/* ---------- Ordoppslag ---------- */
+let BYFIRST = null, COMMONFIRST = null;
+function index(){
+  if(BYFIRST) return;
+  BYFIRST = {}; COMMONFIRST = {};
+  for(const k in ORD_GYLDIGE) for(const w of ORD_GYLDIGE[k].split(' ')) (BYFIRST[w[0]] || (BYFIRST[w[0]] = [])).push(w);
+  for(const k in ORD_SVAR) for(const w of ORD_SVAR[k].split(' ')) (COMMONFIRST[w[0]] || (COMMONFIRST[w[0]] = [])).push(w);
+}
+function candidates(prefix, min, used, common){
+  index();
+  const src = (common ? COMMONFIRST : BYFIRST)[prefix[0]] || [];
+  return src.filter(w => w.length >= min && w.startsWith(prefix) && !used.has(w) && (!common || Ord.has(w)));
+}
+function anyWord(prefix, min, used){
+  index();
+  return (BYFIRST[prefix[0]] || []).some(w => w.length >= min && w.startsWith(prefix) && !used.has(w));
+}
+
+/* ---------- Spillogikk (kjører hos verten) ----------
+   S er hele spilltilstanden og sendes ut etter hver endring. */
+let S = null, turnKey = '', deadline = 0, botTimer = 0, typingTimer = 0;
+const used = () => new Set(S.chain.filter(c => c.w).map(c => c.w));
+const curP = () => S.players[S.cur];
+const alive = () => S.players.filter(p => !p.out);
+function newGame(list, cfg){
+  S = {cfg, players:list.map(p => ({...p, lives:cfg.lives, pts:0, n:0, out:false, outAt:0, longest:''})), cur:0, chain:[], need:pick(STARTS), over:false, round:(S ? S.round : 0) + 1};
+  S.cur = Math.floor(Math.random() * S.players.length);
+  deadline = Date.now() + cfg.turn * 1000;
+  publish();
+}
+function publish(){
+  Net.broadcast({t:'state', s:S, rem:deadline - Date.now()});
+  scheduleBot();
+}
+function nextNeed(word){
+  const u = used(), L = [...word];
+  for(let k = S.cfg.link; k >= 1; k--){
+    const p = L.slice(-k).join('');
+    if(anyWord(p, S.cfg.min, u)) return p;
+  }
+  return pick(STARTS.split('').filter(c => anyWord(c, S.cfg.min, u)));
+}
+function advance(){
+  if(checkOver()) return publish();
+  let n = S.cur;
+  do { n = (n + 1) % S.players.length; } while(S.players[n].out);
+  S.cur = n; deadline = Date.now() + S.cfg.turn * 1000;
+  publish();
+}
+function checkOver(){
+  const a = alive();
+  if(a.length === 0 || (S.players.length > 1 && a.length <= 1)){ S.over = true; return true; }
+  return false;
+}
+function hostWord(pid, raw){
+  if(!S || S.over) return;
+  const p = curP(); if(p.id !== pid) return;
+  const w = String(raw || '').trim().toLowerCase();
+  const bad = why => Net.sendTo(S.local ? Net.myId : pid, {t:'bad', why});
+  if(![...w].every(c => LETTER.test(c)) || !w) return bad('Bare bokstaver');
+  if(!w.startsWith(S.need)) return bad(`Ordet må starte på «${S.need.toUpperCase()}»`);
+  if([...w].length < S.cfg.min) return bad(`Minst ${S.cfg.min} bokstaver`);
+  if(used().has(w)) return bad('Det ordet er allerede brukt');
+  if(!Ord.has(w)) return bad('Finnes ikke i ordlisten');
+  S.chain.push({w, id:pid});
+  p.n++; p.pts += [...w].length; if(w.length > p.longest.length) p.longest = w;
+  S.need = nextNeed(w);
+  advance();
+}
+function hostTimeout(){
+  const p = curP();
+  p.lives--; S.chain.push({w:'', id:p.id, miss:1});
+  if(p.lives <= 0){ p.out = true; p.outAt = S.chain.length; }
+  S.need = pick(STARTS.split('').filter(c => anyWord(c, S.cfg.min, used())));
+  advance();
+}
+setInterval(() => {
+  if(!S || S.over) return;
+  renderBar();
+  if(Net.host && Date.now() > deadline + 300) hostTimeout();
+}, 150);
+
+/* Datamaskinen tenker litt, skriver bokstav for bokstav og bommer av og til */
+function scheduleBot(){
+  clearTimeout(botTimer); clearInterval(typingTimer);
+  if(!Net.host || !S || S.over || !curP().bot) return;
+  const lvl = BOT[curP().bot], id = curP().id, chainLen = S.chain.length;
+  if(Math.random() < lvl.fail) return; // lar tiden gå ut
+  const u = used();
+  let list = candidates(S.need, S.cfg.min, u, true);
+  if(!list.length) list = candidates(S.need, S.cfg.min, u, false).slice(0, 300);
+  if(!list.length) return;
+  const w = pick(list);
+  const think = Math.min(lvl.min + Math.random() * (lvl.max - lvl.min), S.cfg.turn * 1000 - 1800);
+  botTimer = setTimeout(() => {
+    let k = S.need.length;
+    typingTimer = setInterval(() => {
+      if(!S || S.over || S.chain.length !== chainLen){ clearInterval(typingTimer); return; }
+      k++;
+      Net.broadcast({t:'typing', id, s:w.slice(0, k)});
+      if(k >= w.length){ clearInterval(typingTimer); setTimeout(() => { if(S && S.chain.length === chainLen) hostWord(id, w); }, 350); }
+    }, 110);
+  }, Math.max(300, think));
+}
+
+/* ---------- Nettverk ---------- */
+Net.handlers.hostMsg = (from, m) => {
+  if(!S) return;
+  if(m.t === 'word'){
+    // lokalt spill: denne enheten styrer alle menneskelige spillere
+    const p = curP();
+    if(S.local && from === Net.myId && !p.bot) return hostWord(p.id, m.w);
+    hostWord(from, m.w);
+  } else if(m.t === 'typing' && curP().id === from) Net.broadcast({t:'typing', id:from, s:String(m.s || '').slice(0, 24)});
+};
+Net.handlers.msg = m => {
+  if(m.t === 'state'){
+    S = m.s; deadline = Date.now() + m.rem;
+    const key = S.round + ':' + S.chain.length, turnChanged = key !== turnKey, newRound = !turnKey.startsWith(S.round + ':');
+    turnKey = key;
+    if(!$('#game').classList.contains('on')){ closeModal(); showScreen('game'); }
+    else if(newRound) closeModal();
+    if(turnChanged){ $('#typing').textContent = ''; $('#wordIn').value = ''; }
+    render(turnChanged);
+    if(S.over) setTimeout(showEnd, 700);
+  } else if(m.t === 'typing' && S && m.id !== Net.myId){
+    const p = S.players.find(x => x.id === m.id);
+    $('#typing').textContent = m.s ? `${p ? p.name : ''} skriver: ${m.s}` : '';
+  } else if(m.t === 'bad'){
+    toast(m.why);
+    const i = $('#wordIn'); i.classList.remove('bad'); void i.offsetWidth; i.classList.add('bad');
+  }
+};
+Net.handlers.join = id => { if(S) Net.sendTo(id, {t:'state', s:S, rem:deadline - Date.now()}); };
+Net.handlers.leave = id => {
+  if(!S || S.over) return;
+  const p = S.players.find(x => x.id === id); if(!p || p.out) return;
+  p.out = true; p.lives = 0; p.outAt = S.chain.length;
+  if(curP().id === id) advance(); else { checkOver(); publish(); }
+};
+Net.handlers.players = () => {
+  if($('#lobby').classList.contains('on')) Net.renderLobby();
+  else if(!S && Net.online && !$('#game').classList.contains('on')) Net.showLobby();
+};
+
+/* ---------- Tegning ---------- */
+const myTurn = () => S && !S.over && (S.local ? !curP().bot : curP().id === Net.myId);
+function render(turnChanged){
+  const cp = curP();
+  $('#plrow').innerHTML = S.players.map((p, i) => `<div class="pcard${i === S.cur && !S.over ? ' cur' : ''}${p.out ? ' out' : ''}" style="${i === S.cur && !S.over ? 'border-color:' + p.color : ''}">
+    <div class="nm"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.id === Net.myId && !S.local ? ' (deg)' : ''}</div>
+    <div class="lv">${p.out ? '💀' : '❤️'.repeat(p.lives) + '🤍'.repeat(Math.max(0, S.cfg.lives - p.lives))}</div>
+    <div class="pt">${p.pts} p · ${p.n} ord</div></div>`).join('');
+  const lastWord = [...S.chain].reverse().find(c => c.w);
+  if(lastWord){
+    const L = [...lastWord.w], k = [...S.need].length, hit = lastWord.w.endsWith(S.need);
+    $('#lastLbl').textContent = 'Forrige ord';
+    $('#last').innerHTML = hit ? esc(L.slice(0, -k).join('')) + '<em>' + esc(L.slice(-k).join('')) + '</em>' : esc(lastWord.w);
+  } else { $('#lastLbl').textContent = ''; $('#last').innerHTML = ''; }
+  $('#need').textContent = S.need;
+  const me = S.players.find(p => p.id === Net.myId);
+  $('#turn').innerHTML = S.over ? 'Spillet er over' : myTurn() ? (S.local ? `<span style="color:${cp.color}">${esc(cp.name)}</span> sin tur` : 'Din tur!') :
+    `${esc(cp.name)} sin tur${!S.local && !me ? ' · du ser på og blir med i neste runde' : ''}`;
+  const inp = $('#wordIn'), mine = myTurn();
+  inp.disabled = !mine; $('#sendBtn').disabled = !mine;
+  inp.placeholder = mine ? `Ord på «${S.need.toUpperCase()}» …` : 'Vent på din tur …';
+  if(mine && turnChanged) setTimeout(() => inp.focus(), 50);
+  $('#chain').innerHTML = [...S.chain].reverse().map(c => {
+    const p = S.players.find(x => x.id === c.id) || {name:'?', color:'#888'};
+    return `<li class="${c.miss ? 'miss' : ''}"><span class="w">${c.miss ? '⏱ tiden gikk ut' : esc(c.w)}</span><span class="small"><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</span></li>`;
+  }).join('');
+  renderBar();
+}
+function renderBar(){
+  if(!S) return;
+  const ms = Math.max(0, deadline - Date.now()), f = S.over ? 0 : ms / (S.cfg.turn * 1000);
+  $('#bar div').style.width = Math.min(100, f * 100) + '%';
+  $('#bar').classList.toggle('low', ms < 4000);
+}
+
+/* ---------- Input ---------- */
+$('#form').onsubmit = e => {
+  e.preventDefault();
+  if(!myTurn()) return;
+  const w = $('#wordIn').value.trim().toLowerCase(); if(!w) return;
+  Net.act({t:'word', w});
+};
+let lastTyping = 0, typingLater = 0;
+$('#wordIn').oninput = () => {
+  if(!Net.online || !myTurn()) return;
+  const sendNow = () => { lastTyping = Date.now(); Net.act({t:'typing', s:$('#wordIn').value.toLowerCase()}); };
+  clearTimeout(typingLater);
+  if(Date.now() - lastTyping >= 120) sendNow(); else typingLater = setTimeout(sendNow, 120);
+};
+
+/* ---------- Slutt ---------- */
+function showEnd(){
+  if(!S || !S.over || modalOpen()) return;
+  const rows = S.players.slice().sort((a, b) => (a.out - b.out) || (b.outAt - a.outAt) || (b.pts - a.pts));
+  const solo = S.players.length === 1;
+  const winner = rows[0];
+  const longest = S.players.reduce((b, p) => p.longest.length > b.w.length ? {w:p.longest, p} : b, {w:'', p:null});
+  const realWords = S.chain.filter(c => c.w).length;
+  const canAgain = !Net.online || Net.host;
+  const title = solo ? `Kjeden ble ${realWords} ord lang!` : winner.bot ? 'Datamaskinen vant!' : `${esc(winner.name)} vant!`;
+  if(S.bot){
+    const best = store.get('ordkjede-best', {}), k = S.players.find(p => p.bot).bot;
+    const me = S.players.find(p => !p.bot);
+    if(me.pts > (best[k] || 0)){ best[k] = me.pts; store.set('ordkjede-best', best); }
+  }
+  openModal(`<h2>${title}</h2>
+    <div class="stats"><div><b>${realWords}</b><span>Ord i kjeden</span></div><div><b>${longest.w ? esc(longest.w.length) : '–'}</b><span>Lengste ord</span></div></div>
+    ${longest.w ? `<p class="small" style="text-align:center">Lengste ord: <b>${esc(longest.w.toUpperCase())}</b> av ${esc(longest.p.name)}</p>` : ''}
+    ${solo ? '' : `<table class="rank">${rows.map((p, i) => `<tr><td>${p.out ? (i + 1) + '.' : '🏆'}</td><td><span class="dot" style="background:${p.color}"></span>${esc(p.name)}</td><td class="pts">${p.pts} p · ${p.n} ord</td></tr>`).join('')}</table>
+    <p class="small">Den som er igjen til slutt, vinner. Poeng = antall bokstaver i ordene du har brukt.</p>`}
+    <div class="btns" style="margin-top:14px">${canAgain ? '<button class="btn green" id="againBtn">Spill igjen</button>' : '<p class="small">Venter på at verten starter på nytt …</p>'}<button class="btn sec" id="menuBtn">Meny</button></div>`, true);
+  if(canAgain) $('#againBtn').onclick = () => { closeModal(); again(); };
+  $('#menuBtn').onclick = goMenu;
+}
+let again = () => {};
+
+/* ---------- Oppstart av spill ---------- */
+const cfg = () => ({turn:settings.turn, lives:settings.lives, min:settings.min, link:settings.link});
+$('#botBtn').onclick = () => {
+  if(!Ord.ready()) return toast('Ordlisten er ikke lastet ennå');
+  const name = store.get('ordspill-navn', '') || 'Du';
+  Net.solo(name);
+  const start = () => {
+    newGame([{id:'solo', name, color:COLORS[0]}, {id:'bot', name:'Maskinen', color:COLORS[1], bot:settings.bot}], cfg());
+    S.bot = true; S.local = true; publish();
+  };
+  again = start; start();
+};
+$('#localBtn').onclick = () => {
+  if(!Ord.ready()) return toast('Ordlisten er ikke lastet ennå');
+  Net.solo();
+  settings.players = settings.players.map((n, i) => n.trim() || 'Spiller ' + (i + 1)); save();
+  const start = () => { newGame(settings.players.map((name, i) => ({id:'p' + i, name, color:COLORS[i % COLORS.length]})), cfg()); S.local = true; publish(); };
+  again = start; start();
+};
+function hostStart(){
+  again = hostStart;
+  newGame(Net.list().map(p => ({id:p.id, name:p.name, color:p.color})), cfg());
+}
+function goMenu(){
+  clearTimeout(botTimer); clearInterval(typingTimer);
+  Net.leave(); S = null; turnKey = ''; closeModal(); history.replaceState(null, '', location.pathname); renderPlayers(); showScreen('menu');
+}
+$('#homeBtn').onclick = () => { if(S && !S.over && !Net.online && !confirm('Avslutte spillet?')) return; goMenu(); };
+$('#helpBtn').onclick = showHelp;
+$('#modal').addEventListener('click', e => { if(e.target.id === 'modal' && !$('#modal').dataset.locked) closeModal(); });
+function showHelp(){
+  openModal(`<h2>Ordkjede</h2>
+    <p>Dere bygger en kjede av ord. Hvert nye ord må starte på <b>siste bokstav</b> i det forrige (eller de to siste, hvis du har valgt det).</p>
+    <p>Eksempel: ELG → <b>G</b>ULROT → <b>T</b>OG → <b>G</b>RAN …</p>
+    <p>Ordet må finnes i ordlisten og ikke være brukt før. Klarer du ikke å finne et ord før tiden går ut, mister du et liv. Den som er igjen til slutt, vinner.</p>
+    <p class="small">Hvis ingen ord kan fortsette kjeden, går spillet automatisk over til én bokstav eller en ny tilfeldig bokstav.</p>
+    <div class="btns"><button class="btn" onclick="closeModal()">Skjønner!</button></div>`);
+}
+
+function renderPlayers(){
+  const pl = $('#plist'); pl.innerHTML = '';
+  settings.players.forEach((n, i) => {
+    const d = document.createElement('div'); d.className = 'pl';
+    d.innerHTML = `<input class="txt" maxlength="16" value="${esc(n)}" placeholder="Spiller ${i + 1}"><button title="Fjern">✕</button>`;
+    d.querySelector('input').oninput = e => { settings.players[i] = e.target.value; save(); };
+    d.querySelector('button').onclick = () => { if(settings.players.length <= 2) return toast('Minst to spillere'); settings.players.splice(i, 1); save(); renderPlayers(); };
+    pl.appendChild(d);
+  });
+}
+$('#addPlayer').onclick = () => { if(settings.players.length >= 8) return toast('Maks 8 spillere'); settings.players.push('Spiller ' + (settings.players.length + 1)); save(); renderPlayers(); };
+
+setupSegs(settings, save);
+renderPlayers();
+setupOnline({
+  prefix:'ordkjede',
+  info:() => `${settings.turn} sekunder per tur, ${settings.lives} liv, minst ${settings.min} bokstaver, kobling på ${settings.link === 2 ? 'de to siste bokstavene' : 'siste bokstav'}.`,
+  start:() => hostStart(),
+  drop:() => { S = null; closeModal(); showScreen('menu'); }
+});
+if(!store.get('ordkjede-seen-help', false)){ store.set('ordkjede-seen-help', true); showHelp(); }
+</script>
+</body>
+</html>

@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kryssord – løs sammen</title>
+<meta name="description" content="Norsk kryssord du kan løse sammen med venner online, eller alene.">
+<link rel="stylesheet" href="../felles.css">
+<style>
+#game{flex-direction:column}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px 4px;flex:none;flex-wrap:wrap}
+.who{display:flex;gap:6px;flex-wrap:wrap}
+.pchip{display:flex;align-items:center;gap:5px;font-size:.8rem;padding:3px 8px;border-radius:999px;border:1px solid var(--line);background:var(--panel)}
+.pchip b{font-variant-numeric:tabular-nums}
+.meta{font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cluebar{display:flex;align-items:stretch;gap:6px;margin:4px 12px;flex:none;background:var(--word);border-radius:10px;min-height:48px}
+.cluebar button{background:none;border:none;font-size:1.4rem;padding:0 12px;color:var(--text)}
+.cluebar .ct{flex:1;display:flex;align-items:center;font-size:.98rem;line-height:1.3;padding:6px 0}
+.cluebar .ct b{margin-right:8px;white-space:nowrap}
+.gamebody{flex:1;min-height:0;display:flex;gap:12px;padding:4px 12px}
+.gridwrap{flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center}
+.grid{display:grid;--cs:36px;gap:0;user-select:none;touch-action:manipulation}
+.cell{width:var(--cs);height:var(--cs);position:relative;display:flex;align-items:center;justify-content:center}
+.cell.l{background:var(--cell);border:1px solid var(--absent);margin:-.5px;cursor:pointer;font-weight:800;font-size:calc(var(--cs)*.55);text-transform:uppercase}
+.cell.l .n{position:absolute;top:1px;left:2px;font-size:calc(var(--cs)*.26);font-weight:600;color:var(--muted);line-height:1}
+.cell.l .by{position:absolute;left:15%;right:15%;bottom:2px;height:3px;border-radius:2px}
+.cell.inword{background:var(--word)}
+.cell.sel{background:var(--sel)}
+.cell.wrong{color:var(--danger)}
+.cell.wrong::after{content:"";position:absolute;inset:0;background:linear-gradient(to top right,transparent 47%,var(--danger) 48%,var(--danger) 52%,transparent 53%);opacity:.6}
+.cell.rev{color:var(--accent)}
+.cell.solved{animation:solved .7s ease}
+@keyframes solved{40%{background:var(--correct);color:#fff;transform:scale(1.08)}}
+.cell .oc{position:absolute;inset:-1px;border:3px solid;border-radius:3px;pointer-events:none}
+.clues{width:300px;flex:none;overflow-y:auto;font-size:.88rem;display:none}
+.clues h3{font-size:.85rem;margin:6px 0;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.clues ol{list-style:none;margin:0 0 10px;padding:0}
+.clues li{padding:5px 8px;border-radius:7px;cursor:pointer;display:flex;gap:8px;line-height:1.3}
+.clues li b{min-width:20px;text-align:right}
+.clues li.cur{background:var(--word)}
+.clues li.done{color:var(--muted);text-decoration:line-through}
+.tools{display:flex;gap:6px;justify-content:center;padding:6px 12px 0;flex:none;flex-wrap:wrap}
+@media (min-width:820px) and (min-height:560px){
+  .clues{display:block}
+  #listBtn{display:none}
+}
+.modal .clues{display:block;width:auto}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="hdr-left"><a class="iconbtn" id="hubBtn" href="../">‹ Ordspill</a><button class="iconbtn" id="homeBtn" hidden>‹ Meny</button></div>
+    <h1>KRYSS<span>ORD</span></h1>
+    <div class="hdr-right"><button class="iconbtn" id="helpBtn" title="Hvordan spille">?</button></div>
+  </header>
+
+  <section class="screen menu on" id="menu">
+    <div class="card">
+      <h2>Størrelse</h2>
+      <div class="row"><label>Antall ord</label>
+        <div class="seg" data-key="size"><button data-v="8">Lite</button><button data-v="14">Middels</button><button data-v="20">Stort</button></div></div>
+      <p class="small" style="margin:6px 0 0">Hvert kryssord lages på nytt fra en ordbank, så det blir aldri helt likt.</p>
+    </div>
+    <div class="card">
+      <h2>Løs sammen online</h2>
+      <p>Lag et rom og del koden. Alle jobber i det samme kryssordet samtidig. Dere ser hverandres markører og bokstaver i hver sin farge.</p>
+      <input class="txt" id="netName" placeholder="Ditt navn" maxlength="16" style="margin-bottom:8px">
+      <div class="btns" style="margin-bottom:8px"><button class="btn" id="hostBtn">Lag rom</button></div>
+      <div class="linkbox" style="margin-top:0"><input class="txt" id="joinCode" placeholder="Romkode" maxlength="5" style="text-transform:uppercase"><button class="btn sec" id="joinBtn">Bli med</button></div>
+    </div>
+    <div class="card">
+      <h2>Løs alene</h2>
+      <p>Eller sitt sammen rundt én skjerm.</p>
+      <div class="btns"><button class="btn green" id="soloBtn">Start kryssord</button></div>
+    </div>
+  </section>
+
+  <section class="screen lobby" id="lobby">
+    <div class="card" style="text-align:center">
+      <p style="margin-bottom:4px">Romkode</p>
+      <div class="code" id="roomCode">-----</div>
+      <div class="linkbox"><input class="txt" id="roomLink" readonly><button class="btn sec" id="roomCopy">Kopier</button></div>
+    </div>
+    <div class="card"><h2>Spillere</h2><ul class="players" id="lobbyPlayers"></ul></div>
+    <div class="card"><p id="lobbyInfo"></p><div class="btns"><button class="btn green" id="lobbyStart" hidden>Start kryssordet</button></div></div>
+  </section>
+
+  <section class="screen" id="game">
+    <div class="topbar"><div class="who" id="who"></div><div class="meta" id="meta"></div></div>
+    <div class="cluebar"><button id="prevClue" aria-label="Forrige hint">‹</button><div class="ct" id="clueText"></div><button id="nextClue" aria-label="Neste hint">›</button></div>
+    <div class="gamebody">
+      <div class="gridwrap" id="gridwrap"><div class="grid" id="grid"></div></div>
+      <aside class="clues" id="clues"></aside>
+    </div>
+    <div class="tools">
+      <button class="btn sec small" id="checkBtn">✓ Sjekk alt</button>
+      <button class="btn sec small" id="revealBtn">Vis bokstav</button>
+      <button class="btn sec small" id="revealWordBtn">Vis ord</button>
+      <button class="btn sec small" id="listBtn">Alle hint</button>
+    </div>
+    <div class="kb" id="kb"></div>
+  </section>
+</div>
+
+<div class="toasts" id="toasts"></div>
+<div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
+
+<script src="../felles.js"></script>
+<script src="ord.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+<script>
+const settings = Object.assign({size:14}, store.get('kryssord-settings', {}));
+const save = () => store.set('kryssord-settings', settings);
+const SIZES = {8:'lite', 14:'middels', 20:'stort'};
+
+/* ---------- Generering av kryssord ---------- */
+function generate(target, seed){
+  const r = rng(seed);
+  const bank = KRYSS.filter(([w]) => w.length >= 3 && w.length <= 9);
+  const MAX = target <= 8 ? 11 : target <= 14 ? 13 : 15;
+  let best = null;
+  for(let att = 0; att < 30; att++){
+    const pool = shuffle(bank.slice(), r);
+    const fi = pool.findIndex(([w]) => w.length >= 6 && w.length <= 8);
+    const [fw, fc] = pool.splice(fi, 1)[0];
+    const cells = new Map(), words = [], used = new Set();
+    const B = {x0:0, x1:0, y0:0, y1:0};
+    const put = (w, c, x, y, d) => {
+      words.push({a:w, c, x, y, d}); used.add(w);
+      [...w].forEach((ch, k) => {
+        const kx = x + (d ? 0 : k), ky = y + (d ? k : 0), key = kx + ',' + ky;
+        const o = cells.get(key) || {ch}; o[d] = true; cells.set(key, o);
+        B.x0 = Math.min(B.x0, kx); B.x1 = Math.max(B.x1, kx); B.y0 = Math.min(B.y0, ky); B.y1 = Math.max(B.y1, ky);
+      });
+    };
+    const fits = (L, x, y, d) => {
+      const dx = d ? 0 : 1, dy = d ? 1 : 0, n = L.length;
+      if(cells.has((x - dx) + ',' + (y - dy)) || cells.has((x + dx * n) + ',' + (y + dy * n))) return -1;
+      let cross = 0;
+      for(let k = 0; k < n; k++){
+        const cx = x + dx * k, cy = y + dy * k, o = cells.get(cx + ',' + cy);
+        if(o){ if(o.ch !== L[k] || o[d]) return -1; cross++; }
+        else if(cells.has((cx + dy) + ',' + (cy + dx)) || cells.has((cx - dy) + ',' + (cy - dx))) return -1;
+      }
+      if(!cross || cross === n) return -1;
+      const nx0 = Math.min(B.x0, x), nx1 = Math.max(B.x1, x + dx * (n - 1)), ny0 = Math.min(B.y0, y), ny1 = Math.max(B.y1, y + dy * (n - 1));
+      const W = nx1 - nx0 + 1, H = ny1 - ny0 + 1;
+      if(W > MAX || H > MAX) return -1;
+      const grow = W * H - (B.x1 - B.x0 + 1) * (B.y1 - B.y0 + 1);
+      return cross * 12 - grow * .25 - Math.abs(W - H) * .8 + r() * 4;
+    };
+    put(fw, fc, 0, 0, 0);
+    let progress = true;
+    while(words.length < target && progress){
+      progress = false;
+      for(const [w, c] of pool){
+        if(words.length >= target) break;
+        if(used.has(w)) continue;
+        const L = [...w];
+        let opt = null;
+        for(const [key, o] of cells){
+          const [cx, cy] = key.split(',').map(Number);
+          for(let k = 0; k < L.length; k++){
+            if(L[k] !== o.ch) continue;
+            for(const d of [0, 1]){
+              if(o[d]) continue;
+              const x = cx - (d ? 0 : k), y = cy - (d ? k : 0), s = fits(L, x, y, d);
+              if(s >= 0 && (!opt || s > opt.s)) opt = {x, y, d, s};
+            }
+          }
+        }
+        if(opt){ put(w, c, opt.x, opt.y, opt.d); progress = true; }
+      }
+    }
+    const area = (B.x1 - B.x0 + 1) * (B.y1 - B.y0 + 1);
+    const score = Math.min(words.length, target) * 1000 - area;
+    if(!best || score > best.score) best = {score, words, B};
+    if(words.length >= target && att >= 8) break;
+  }
+  const {words, B} = best;
+  const w = B.x1 - B.x0 + 1, h = B.y1 - B.y0 + 1;
+  words.forEach(o => { o.x -= B.x0; o.y -= B.y0; });
+  /* Nummerering: lesetrekkefølge, ett nummer per startrute */
+  const starts = [...new Set(words.map(o => o.y * w + o.x))].sort((a, b) => a - b);
+  words.forEach(o => o.n = starts.indexOf(o.y * w + o.x) + 1);
+  words.sort((a, b) => (a.d - b.d) || (a.n - b.n));
+  return {w, h, words};
+}
+
+/* ---------- Tilstand ---------- */
+let K = null;
+function load(p, letters, by, rev, el){
+  const sol = Array(p.w * p.h).fill(null), cw = Array(p.w * p.h).fill(null);
+  p.words.forEach((o, wi) => [...o.a].forEach((ch, k) => {
+    const i = (o.y + (o.d ? k : 0)) * p.w + o.x + (o.d ? 0 : k);
+    sol[i] = ch; (cw[i] || (cw[i] = [-1, -1]))[o.d] = wi;
+  }));
+  const first = p.words.findIndex(o => o.d === 0);
+  K = { p, sol, cw, letters:letters || sol.map(() => ''), by:by || sol.map(() => ''), rev:new Set(rev || []), wrong:new Set(),
+        sel:-1, dir:0, cursors:{}, start:Date.now() - (el || 0), done:false, solved:new Set(), endTime:0 };
+  p.words.forEach((o, wi) => { if(wordCorrect(wi)) K.solved.add(wi); });
+  selectWord(first < 0 ? 0 : first, true);
+  closeModal(); showScreen('game'); buildGrid(); render();
+  if(isComplete()) finish();
+}
+const cellsOf = wi => { const o = K.p.words[wi]; return [...o.a].map((_, k) => (o.y + (o.d ? k : 0)) * K.p.w + o.x + (o.d ? 0 : k)); };
+const wordCorrect = wi => cellsOf(wi).every(i => K.letters[i] === K.sol[i]);
+const isComplete = () => K.sol.every((s, i) => !s || K.letters[i] === s);
+const curWord = () => K.sel < 0 ? -1 : K.cw[K.sel][K.dir];
+
+/* ---------- Nettverk: verten bestemmer ---------- */
+Net.handlers.hostMsg = (from, m) => {
+  if(!K && m.t !== 'new') return;
+  if(m.t === 'set'){
+    const i = m.i | 0;
+    if(!K.sol[i] || K.rev.has(i) || K.done) return;
+    const ch = typeof m.ch === 'string' && (m.ch === '' || LETTER.test(m.ch)) ? m.ch : null;
+    if(ch === null) return;
+    Net.broadcast({t:'set', i, ch, by:from});
+  } else if(m.t === 'cur') Net.broadcast({t:'cur', id:from, i:m.i | 0, d:m.d ? 1 : 0});
+  else if(m.t === 'check') Net.broadcast({t:'check', by:from});
+  else if(m.t === 'reveal'){
+    const is = (Array.isArray(m.is) ? m.is : []).map(x => x | 0).filter(i => K.sol[i] && K.letters[i] !== K.sol[i]);
+    if(is.length) Net.broadcast({t:'reveal', is, by:from});
+  }
+};
+Net.handlers.msg = m => {
+  if(m.t === 'puzzle') return load(m.p, m.letters, m.by, m.rev, m.el);
+  if(!K) return;
+  if(m.t === 'set') applySet(m.i, m.ch, m.by);
+  else if(m.t === 'reveal'){ m.is.forEach(i => { K.rev.add(i); applySet(i, K.sol[i], 'hint', true); }); render(); }
+  else if(m.t === 'cur'){ if(m.id !== Net.myId){ K.cursors[m.id] = {i:m.i, d:m.d}; renderGrid(); } }
+  else if(m.t === 'check'){
+    K.wrong = new Set(K.sol.map((s, i) => s && K.letters[i] && K.letters[i] !== s ? i : -1).filter(i => i >= 0));
+    const who = Net.players[m.by], n = K.wrong.size;
+    const empty = K.sol.filter((s, i) => s && !K.letters[i]).length;
+    toast((who && Net.online && m.by !== Net.myId ? who.name + ' sjekket: ' : '') + (n ? `${n} feil markert` : 'Ingen feil så langt!') + (empty ? ` · ${empty} tomme` : ''));
+    render();
+  }
+};
+Net.handlers.players = () => {
+  if($('#lobby').classList.contains('on')) Net.renderLobby();
+  if(K){ for(const id in K.cursors) if(!Net.players[id]) delete K.cursors[id]; render(); }
+};
+Net.handlers.join = id => { if(K) Net.sendTo(id, snapshot()); };
+const snapshot = () => ({t:'puzzle', p:K.p, letters:K.letters, by:K.by, rev:[...K.rev], el:(K.done ? K.endTime : Date.now()) - K.start});
+
+function applySet(i, ch, by, quiet){
+  K.letters[i] = ch; K.by[i] = ch ? by : ''; K.wrong.delete(i);
+  const fresh = [];
+  for(const wi of K.cw[i]) if(wi >= 0){
+    const ok = wordCorrect(wi);
+    if(ok && !K.solved.has(wi)){ K.solved.add(wi); fresh.push(wi); }
+    else if(!ok) K.solved.delete(wi);
+  }
+  if(quiet) return;
+  render();
+  fresh.forEach(wi => cellsOf(wi).forEach((c, k) => {
+    const el = $('#grid').children[c]; if(!el) return;
+    el.classList.remove('solved'); void el.offsetWidth; el.style.animationDelay = k * 60 + 'ms'; el.classList.add('solved');
+  }));
+  if(!K.done && isComplete()) finish();
+}
+
+/* ---------- Handlinger ---------- */
+function setLetter(ch){
+  if(K.sel < 0 || K.done) return;
+  if(!K.rev.has(K.sel)){
+    if(!Net.host){ K.letters[K.sel] = ch; K.by[K.sel] = ch ? Net.myId : ''; } // vis med en gang, verten bekrefter
+    Net.act({t:'set', i:K.sel, ch});
+  }
+}
+function key(k){
+  if(!K || K.done || modalOpen() || K.sel < 0) return;
+  const cells = cellsOf(curWord()), pos = cells.indexOf(K.sel);
+  if(LETTER.test(k)){
+    setLetter(k);
+    let nxt = pos + 1;
+    while(nxt < cells.length && K.rev.has(cells[nxt])) nxt++;
+    if(nxt < cells.length) moveTo(cells[nxt]); else render();
+  } else if(k === 'back'){
+    if(K.letters[K.sel] && !K.rev.has(K.sel)) setLetter('');
+    else if(pos > 0){ moveTo(cells[pos - 1]); if(!K.rev.has(K.sel)) setLetter(''); }
+    render();
+  } else if(k === 'enter') stepWord(1);
+}
+function moveTo(i){ K.sel = i; if(K.cw[i][K.dir] < 0) K.dir = 1 - K.dir; sendCursor(); render(); }
+function selectWord(wi, quiet){
+  const o = K.p.words[wi]; K.dir = o.d;
+  const cells = cellsOf(wi);
+  K.sel = cells.find(i => !K.letters[i]) ?? cells[0];
+  if(!quiet){ sendCursor(); render(); }
+}
+function stepWord(dlt){
+  const n = K.p.words.length; let wi = curWord();
+  for(let t = 0; t < n; t++){
+    wi = (wi + dlt + n) % n;
+    if(!K.solved.has(wi) || t === n - 1) break;
+  }
+  selectWord(wi);
+}
+function clickCell(i){
+  if(!K.sol[i]) return;
+  if(i === K.sel){ if(K.cw[i][1 - K.dir] >= 0) K.dir = 1 - K.dir; }
+  else { K.sel = i; if(K.cw[i][K.dir] < 0) K.dir = 1 - K.dir; }
+  sendCursor(); render();
+}
+function arrow(dx, dy){
+  if(K.sel < 0) return;
+  const want = dx ? 0 : 1;
+  if(K.dir !== want && K.cw[K.sel][want] >= 0){ K.dir = want; sendCursor(); return render(); }
+  let x = K.sel % K.p.w, y = Math.floor(K.sel / K.p.w);
+  for(;;){
+    x += dx; y += dy;
+    if(x < 0 || y < 0 || x >= K.p.w || y >= K.p.h) return;
+    const i = y * K.p.w + x;
+    if(K.sol[i]){ K.sel = i; if(K.cw[i][K.dir] < 0) K.dir = 1 - K.dir; sendCursor(); return render(); }
+  }
+}
+let curTimer = 0;
+function sendCursor(){
+  if(!Net.online) return;
+  clearTimeout(curTimer);
+  curTimer = setTimeout(() => Net.act({t:'cur', i:K.sel, d:K.dir}), 40);
+}
+
+/* ---------- Tegning ---------- */
+function buildGrid(){
+  const g = $('#grid'), {w, h} = K.p;
+  g.style.gridTemplateColumns = `repeat(${w}, var(--cs))`;
+  const nums = {};
+  K.p.words.forEach(o => nums[o.y * w + o.x] = o.n);
+  let html = '';
+  for(let i = 0; i < w * h; i++) html += K.sol[i] ? `<div class="cell l" data-i="${i}">${nums[i] ? `<span class="n">${nums[i]}</span>` : ''}<span class="ch"></span><span class="by"></span></div>` : '<div class="cell"></div>';
+  g.innerHTML = html;
+  sizeGrid();
+  renderClueList();
+}
+function sizeGrid(){
+  if(!K) return;
+  const wrap = $('#gridwrap');
+  const W = wrap.clientWidth - 4, H = wrap.clientHeight - 4;
+  if(W <= 0 || H <= 0) return;
+  const cs = Math.max(16, Math.min(46, Math.floor(W / K.p.w), Math.floor(H / K.p.h)));
+  $('#grid').style.setProperty('--cs', cs + 'px');
+}
+addEventListener('resize', sizeGrid);
+document.addEventListener('screen', e => { if(e.detail === 'game') requestAnimationFrame(sizeGrid); });
+$('#grid').addEventListener('click', e => { const c = e.target.closest('.cell.l'); if(c) clickCell(+c.dataset.i); });
+
+function render(){ if(!K) return; renderGrid(); renderClue(); renderMeta(); renderClueCur(); }
+function renderGrid(){
+  const g = $('#grid').children, cw = curWord(), wcells = new Set(cw >= 0 ? cellsOf(cw) : []);
+  const oc = {};
+  for(const [id, c] of Object.entries(K.cursors)) if(Net.players[id]) oc[c.i] = Net.players[id].color;
+  for(let i = 0; i < K.sol.length; i++){
+    if(!K.sol[i]) continue;
+    const el = g[i];
+    el.classList.toggle('sel', i === K.sel);
+    el.classList.toggle('inword', wcells.has(i) && i !== K.sel);
+    el.classList.toggle('wrong', K.wrong.has(i));
+    el.classList.toggle('rev', K.rev.has(i));
+    el.querySelector('.ch').textContent = K.letters[i];
+    const p = Net.players[K.by[i]], showBy = Net.online && p && K.letters[i] && !K.rev.has(i);
+    const by = el.querySelector('.by'); by.style.background = showBy ? p.color : 'transparent';
+    let o = el.querySelector('.oc');
+    if(oc[i]){ if(!o){ o = document.createElement('span'); o.className = 'oc'; el.appendChild(o); } o.style.borderColor = oc[i]; }
+    else if(o) o.remove();
+  }
+}
+function renderClue(){
+  const wi = curWord(); if(wi < 0) return;
+  const o = K.p.words[wi];
+  $('#clueText').innerHTML = `<b>${o.n} ${o.d ? '↓' : '→'}</b><span>${esc(o.c)} <span class="small">(${[...o.a].length})</span></span>`;
+}
+function clueListHTML(){
+  const list = d => K.p.words.map((o, wi) => o.d !== d ? '' :
+    `<li data-w="${wi}" class="${K.solved.has(wi) ? 'done' : ''}"><b>${o.n}</b><span>${esc(o.c)} <span class="small">(${[...o.a].length})</span></span></li>`).join('');
+  return `<h3>Vannrett →</h3><ol>${list(0)}</ol><h3>Loddrett ↓</h3><ol>${list(1)}</ol>`;
+}
+function renderClueList(){ $('#clues').innerHTML = clueListHTML(); renderClueCur(); }
+function renderClueCur(){
+  const cw = curWord();
+  $$('#clues li').forEach(li => {
+    const wi = +li.dataset.w;
+    li.classList.toggle('cur', wi === cw);
+    li.classList.toggle('done', K.solved.has(wi));
+  });
+  const cur = $('#clues li.cur'); if(cur && $('#clues').offsetParent) cur.scrollIntoView({block:'nearest'});
+}
+$('#clues').addEventListener('click', e => { const li = e.target.closest('li'); if(li) selectWord(+li.dataset.w); });
+function renderMeta(){
+  const total = K.sol.filter(Boolean).length, filled = K.sol.filter((s, i) => s && K.letters[i]).length;
+  $('#meta').innerHTML = `${K.solved.size}/${K.p.words.length} ord · ${Math.round(100 * filled / total)} % fylt · <span id="clock">${fmt(Date.now() - K.start)}</span>`;
+  if(!Net.online){ $('#who').innerHTML = ''; return; }
+  const cnt = {};
+  K.sol.forEach((s, i) => { if(s && K.letters[i] === s && !K.rev.has(i) && K.by[i]) cnt[K.by[i]] = (cnt[K.by[i]] || 0) + 1; });
+  $('#who').innerHTML = Net.list().map(p => `<span class="pchip"><span class="dot" style="background:${p.color};margin:0"></span>${esc(p.name)}${p.id === Net.myId ? ' (deg)' : ''} <b>${cnt[p.id] || 0}</b></span>`).join('');
+}
+setInterval(() => { const c = $('#clock'); if(c && K && !K.done) c.textContent = fmt(Date.now() - K.start); }, 500);
+
+/* ---------- Ferdig ---------- */
+function finish(){
+  K.done = true; K.endTime = K.endTime || Date.now();
+  render();
+  setTimeout(showEnd, 900);
+}
+function showEnd(){
+  const time = K.endTime - K.start, hints = K.rev.size;
+  let rows = '';
+  if(Net.online){
+    const cnt = {}, words = {};
+    K.sol.forEach((s, i) => { if(s && !K.rev.has(i) && K.by[i]) cnt[K.by[i]] = (cnt[K.by[i]] || 0) + 1; });
+    const list = Net.list().map(p => ({...p, n:cnt[p.id] || 0})).sort((a, b) => b.n - a.n);
+    rows = `<h3>Hvem fylte inn mest</h3><table class="rank">${list.map(p =>
+      `<tr><td><span class="dot" style="background:${p.color};margin:0"></span></td><td>${esc(p.name)}</td><td class="pts">${p.n} bokstaver</td></tr>`).join('')}</table>`;
+  }
+  const host = Net.host;
+  openModal(`<h2>🎉 Kryssordet er løst!</h2>
+    <div class="stats"><div><b>${fmt(time)}</b><span>Tid</span></div><div><b>${K.p.words.length}</b><span>Ord</span></div><div><b>${hints}</b><span>Viste bokstaver</span></div></div>
+    ${rows}
+    <div class="btns" style="margin-top:14px">${host ? `<button class="btn green" id="againBtn">Nytt kryssord</button>` : '<p class="small">Venter på at verten lager et nytt kryssord …</p>'}
+    <button class="btn sec" id="seeBtn">Se kryssordet</button></div>`);
+  if(host) $('#againBtn').onclick = newPuzzle;
+  $('#seeBtn').onclick = closeModal;
+}
+function newPuzzle(){
+  const p = generate(settings.size, Math.floor(Math.random() * 2 ** 31));
+  K = null;
+  Net.broadcast({t:'puzzle', p, el:0});
+}
+
+/* ---------- Knapper ---------- */
+$('#checkBtn').onclick = () => { if(K && !K.done) Net.act({t:'check'}); };
+$('#revealBtn').onclick = () => {
+  if(!K || K.done || K.sel < 0) return;
+  if(K.letters[K.sel] === K.sol[K.sel]) return toast('Den bokstaven er allerede riktig');
+  Net.act({t:'reveal', is:[K.sel]});
+};
+$('#revealWordBtn').onclick = () => {
+  if(!K || K.done) return;
+  const cw = curWord(); if(cw < 0) return;
+  const is = cellsOf(cw).filter(i => K.letters[i] !== K.sol[i]);
+  if(!is.length) return toast('Ordet er allerede riktig');
+  Net.act({t:'reveal', is});
+};
+$('#listBtn').onclick = () => {
+  openModal(`<h2>Alle hint</h2><div class="clues" id="mclues">${clueListHTML()}</div><div class="btns" style="margin-top:10px"><button class="btn" onclick="closeModal()">Lukk</button></div>`);
+  $('#mclues').onclick = e => { const li = e.target.closest('li'); if(li){ closeModal(); selectWord(+li.dataset.w); } };
+};
+$('#prevClue').onclick = () => K && stepWord(-1);
+$('#nextClue').onclick = () => K && stepWord(1);
+$('#soloBtn').onclick = () => { Net.solo(); newPuzzle(); };
+$('#homeBtn').onclick = () => {
+  if(K && !K.done && !Net.online && K.letters.some(Boolean) && !confirm('Avslutte kryssordet?')) return;
+  Net.leave(); K = null; closeModal(); history.replaceState(null, '', location.pathname); showScreen('menu');
+};
+$('#helpBtn').onclick = showHelp;
+$('#modal').addEventListener('click', e => { if(e.target.id === 'modal' && !$('#modal').dataset.locked) closeModal(); });
+function showHelp(){
+  openModal(`<h2>Kryssord</h2>
+    <p>Trykk på en rute og skriv. Trykk på samme rute igjen for å bytte mellom <b>vannrett</b> og <b>loddrett</b>. Hintet for ordet du står i, vises over rutenettet.</p>
+    <p>Når et ord er riktig, blinker det grønt. <b>Sjekk alt</b> markerer feil bokstaver. <b>Vis bokstav</b> og <b>Vis ord</b> hjelper deg når du står fast.</p>
+    <p><b>Online:</b> Alle i rommet løser det samme kryssordet. Du ser de andres markører med en farget ramme, og hvem som skrev hvilke bokstaver.</p>
+    <p class="small">På tastatur: piltaster flytter, Tab/Enter hopper til neste ord.</p>
+    <div class="btns"><button class="btn" onclick="closeModal()">Skjønner!</button></div>`);
+}
+
+buildKeyboard($('#kb'), key, 'Neste');
+addEventListener('keydown', e => {
+  if(!K || !$('#game').classList.contains('on') || e.ctrlKey || e.metaKey || e.altKey || modalOpen()) return;
+  if(document.activeElement && document.activeElement.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  const arrows = {arrowleft:[-1, 0], arrowright:[1, 0], arrowup:[0, -1], arrowdown:[0, 1]};
+  if(arrows[k]){ e.preventDefault(); arrow(...arrows[k]); }
+  else if(k === 'tab'){ e.preventDefault(); stepWord(e.shiftKey ? -1 : 1); }
+  else if(k === 'enter'){ e.preventDefault(); key('enter'); }
+  else if(k === 'backspace' || k === 'delete') key('back');
+  else if(k === ' '){ e.preventDefault(); clickCell(K.sel); }
+  else if(LETTER.test(k)) key(k);
+});
+
+setupSegs(settings, save);
+setupOnline({
+  prefix:'kryssord',
+  info:() => `Kryssordet blir ${SIZES[settings.size]} (${settings.size} ord). Alle løser det samme sammen.`,
+  start:() => newPuzzle(),
+  joined:() => {},
+  drop:() => { K = null; closeModal(); showScreen('menu'); }
+});
+Net.handlers.players = (orig => () => {
+  if(!K && Net.online && !$('#lobby').classList.contains('on') && !$('#game').classList.contains('on')) Net.showLobby();
+  orig();
+})(Net.handlers.players);
+if(!store.get('kryssord-seen-help', false)){ store.set('kryssord-seen-help', true); showHelp(); }
+</script>
+</body>
+</html>

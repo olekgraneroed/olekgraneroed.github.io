@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ordspill – norske ordspill for flere</title>
+<meta name="description" content="Norske ordspill du kan spille sammen med venner online: kryssord, bokstavjakt, ordkjede og Ordle.">
+<link rel="stylesheet" href="felles.css">
+<style>
+body{overflow-y:auto}
+.wrap{max-width:900px;margin:0 auto;padding:28px 16px 40px}
+.hero{text-align:center;margin-bottom:26px}
+.hero h1{font-size:2.4rem;letter-spacing:.06em;margin:0 0 6px;font-weight:900}
+.hero h1 span{color:var(--correct)}
+.hero p{color:var(--muted);margin:0;font-size:1.05rem}
+.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.game{display:flex;flex-direction:column;gap:10px;text-decoration:none;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;transition:transform .15s,box-shadow .15s}
+.game:hover{transform:translateY(-3px);box-shadow:var(--shadow)}
+.tiles{display:flex;gap:4px}
+.tiles span{width:30px;height:30px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:.95rem}
+.game h2{margin:0;font-size:1.25rem}
+.game p{margin:0;color:var(--muted);line-height:1.45;font-size:.93rem;flex:1}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:.75rem;font-weight:650;padding:3px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+.tag.on{border-color:var(--accent);color:var(--accent)}
+.foot{text-align:center;margin-top:28px;font-size:.85rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <h1>ORD<span>SPILL</span></h1>
+    <p>Norske ordspill for deg og vennene dine. Lag et rom, del koden og spill sammen.</p>
+  </div>
+  <div class="games">
+    <a class="game" href="kryssord/">
+      <div class="tiles"><span style="background:#2f6fde">K</span><span style="background:#2f6fde">R</span><span style="background:#2f6fde">Y</span><span style="background:#2f6fde">S</span><span style="background:#2f6fde">S</span></div>
+      <h2>Kryssord</h2>
+      <p>Løs et nytt kryssord sammen. Alle skriver i det samme rutenettet samtidig, og dere ser hverandres markører i hver sin farge.</p>
+      <div class="tags"><span class="tag on">Samarbeid</span><span class="tag">Online</span><span class="tag">Alene</span></div>
+    </a>
+    <a class="game" href="bokstavjakt/">
+      <div class="tiles"><span style="background:#e8590c">J</span><span style="background:#e8590c">A</span><span style="background:#e8590c">K</span><span style="background:#e8590c">T</span></div>
+      <h2>Bokstavjakt</h2>
+      <p>Finn flest mulig ord i et rutenett av bokstaver ved å dra fingeren over dem. Alle får samme brett, og klokka tikker.</p>
+      <div class="tags"><span class="tag on">Konkurranse</span><span class="tag">Online</span><span class="tag">Samme enhet</span><span class="tag">Alene</span></div>
+    </a>
+    <a class="game" href="ordkjede/">
+      <div class="tiles"><span style="background:#ae3ec9">E</span><span style="background:#ae3ec9">L</span><span style="background:#3a9d5d">G</span><span style="background:#ae3ec9">→</span><span style="background:#3a9d5d">G</span></div>
+      <h2>Ordkjede</h2>
+      <p>Si et ord som starter på slutten av det forrige før tiden går ut. Mister du alle livene, er du ute. Den som er igjen til slutt, vinner.</p>
+      <div class="tags"><span class="tag on">På tur</span><span class="tag">Online</span><span class="tag">Samme enhet</span><span class="tag">Mot datamaskinen</span></div>
+    </a>
+    <a class="game" href="../wordle/">
+      <div class="tiles"><span style="background:#3a9d5d">O</span><span style="background:#c9a227">R</span><span style="background:#7a7a80">D</span><span style="background:#3a9d5d">L</span><span style="background:#3a9d5d">E</span></div>
+      <h2>Ordle</h2>
+      <p>Gjett det hemmelige ordet. Fargene viser hvilke bokstaver som er riktige. Velg selv antall bokstaver og forsøk.</p>
+      <div class="tags"><span class="tag on">Gjetting</span><span class="tag">Online</span><span class="tag">Samme enhet</span><span class="tag">Alene</span></div>
+    </a>
+  </div>
+  <p class="foot">Online-spill kobler nettleserne direkte til hverandre. Ingen konto trengs.</p>
+</div>
+</body>
+</html>

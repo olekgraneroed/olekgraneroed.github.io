@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Én kropp, sju sjeler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a silly party game, warm and loud
+   IDEA a candle-lit restaurant table seen from the side, like a little stage set
+   PICTURE the date scene: one wobbly body on the left, Kim across the table, live
+   COLOUR wine-red night room, candle gold, tablecloth cream, seven player colours
+   TYPE Fredoka display + Nunito text
+   LAYOUT HUD strip, scene at full width, then the panel (setup, role cards or results); phones stack the same */
+:root{color-scheme:dark;--bg:#1d0a10;--panel:#260d15;--card:#331420;--line:#5b2535;--ink:#fbeee6;--mut:#dcbcb3;--gold:#ffc857;--red:#ff4d5e}
+*{box-sizing:border-box;min-width:0}
+html{height:100%}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#hud{display:flex;align-items:center;gap:8px 16px;padding:8px max(16px,2vw);background:#13050a;flex-wrap:wrap}
+#hud .lab{font:600 15px Fredoka,sans-serif;color:var(--mut)}
+.mbar{flex:1 1 140px;max-width:420px;height:14px;border-radius:7px;background:#3a1622;overflow:hidden}
+.mbar i{display:block;height:100%;width:60%;background:var(--gold);transition:width .25s}
+#mval{font:700 20px Fredoka,sans-serif;min-width:2em;font-variant-numeric:tabular-nums}
+#course,#clock{font:600 17px Fredoka,sans-serif;white-space:nowrap}
+#clock{font-variant-numeric:tabular-nums;margin-left:auto}
+.hbtn{background:#3a1622;border:0;border-radius:10px;padding:6px 12px;min-height:36px;font-weight:700;font-size:14px}
+#stage{position:relative;width:min(100%,calc((100svh - 250px)*2));min-width:min(100%,560px);aspect-ratio:2/1;margin:0 auto;flex:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#panel{flex:1 0 auto;padding:16px max(16px,2vw) 24px;background:var(--panel);border-top:1px solid var(--line)}
+h1,h2,h3{font-family:Fredoka,sans-serif;font-weight:600;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(30px,4vw,46px);line-height:1.05;text-wrap:balance}
+h2{font-size:clamp(26px,3.2vw,36px);line-height:1.1;text-wrap:balance}
+h3{font-size:19px;margin:18px 0 8px}
+.lead{font-size:17px;max-width:60ch;margin:10px 0}
+.small{font-size:14px;color:var(--mut);margin:0 0 14px}
+.lbl{font:600 16px Fredoka,sans-serif;margin:14px 0 8px}
+.wrap{max-width:1240px;margin:0 auto}
+.setup{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px 36px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{width:48px;height:46px;border-radius:12px;border:2px solid var(--line);background:#1d0a10;font:700 20px Fredoka,sans-serif}
+.seg button.on{background:var(--gold);color:#1d0a10;border-color:var(--gold)}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.names input{width:100%;font:16px Nunito,sans-serif;padding:10px 12px;border-radius:10px;border:2px solid var(--pc);background:#1d0a10;color:var(--ink)}
+.roles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.rchip{text-align:left;border:2px solid var(--gold);background:#331420;border-radius:12px;padding:8px 12px;display:grid;gap:2px}
+.rchip[aria-pressed=false]{border-style:dashed;border-color:var(--line);opacity:.55}
+.rchip b{font:600 17px Fredoka,sans-serif}
+.rchip span{font-size:13px;color:var(--mut);line-height:1.35}
+kbd{display:inline-block;min-width:1.9em;padding:1px 6px;border-radius:6px;background:#fbeee6;color:#2a0b15;font:800 13px Nunito,sans-serif;text-align:center;box-shadow:0 2px 0 #b89a92}
+.big{background:var(--gold);color:#1d0a10;border:0;border-radius:14px;padding:13px 24px;font:600 20px Fredoka,sans-serif;min-height:52px}
+.big:disabled{opacity:.4;cursor:not-allowed}
+.ghost{background:transparent;border:2px solid var(--line);border-radius:14px;padding:11px 18px;font-weight:700;min-height:48px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
+.warn{color:var(--red);font-weight:700;min-height:1.5em;margin:10px 0 0}
+.deal{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin-top:14px}
+.pblock{background:var(--card);border-radius:14px;padding:12px 14px;border:2px solid var(--pc)}
+.pblock .who{font-size:15px}
+.pblock ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.pblock li b{font:600 17px Fredoka,sans-serif;margin-right:6px}
+.pblock li span{display:block;font-size:14px;color:var(--mut);line-height:1.35}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;max-width:1500px;margin:0 auto}
+.card{background:var(--card);border:2px solid color-mix(in srgb,var(--pc) 60%,transparent);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.card.alarm{border-color:var(--red);background:#4a1220}
+@media (prefers-reduced-motion:no-preference){.card.alarm{animation:pulse .45s infinite alternate}}
+@keyframes pulse{to{background:#6e1530}}
+.ct{display:flex;justify-content:space-between;gap:6px;align-items:center}
+.ct b{font:600 18px Fredoka,sans-serif;white-space:nowrap}
+.who{background:var(--pc);color:#1d0a10;font-weight:800;font-size:13px;padding:1px 9px;border-radius:99px;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{font-size:14px;color:var(--mut);min-height:2.6em;line-height:1.3}
+.alarm .st{color:#fff}
+.bar{height:10px;border-radius:5px;background:#1d0a10;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--pc)}
+.bar.thin{height:5px}
+.alarm .bar i{background:var(--red)}
+.qo{margin:0;padding:0;list-style:none;font-size:13px;line-height:1.3}
+.qo li{padding:3px 6px;border-radius:6px}
+.qo li.hi{background:var(--gold);color:#1d0a10;font-weight:800}
+.keys{display:flex;gap:6px;margin-top:auto}
+.key{flex:1;min-height:50px;border-radius:10px;border:0;background:#4a1c2a;font:700 13px Nunito,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.key.on{background:var(--pc);color:#1d0a10}
+.end{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:12px 40px}
+.brow{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;margin:6px 0}
+.brow .nm{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brow .rl{display:block;font-size:12px;color:var(--mut);font-weight:600}
+.brow .bb{height:16px;border-radius:8px;background:#1d0a10;overflow:hidden}
+.brow .bb i{display:block;height:100%;background:var(--pc)}
+.brow .pt{font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.moments{margin:0;padding-left:1.3em;display:grid;gap:4px}
+.moments small{color:var(--mut)}
+@media (max-width:760px){.setup,.end{grid-template-columns:minmax(0,1fr)}#clock{margin-left:0}}
+</style>
+</head>
+<body>
+<header id="hud">
+  <span class="lab">Stemning</span>
+  <div class="mbar"><i id="mfill"></i></div>
+  <b id="mval">60</b>
+  <span id="course">Før maten</span>
+  <span id="clock">2:30</span>
+  <button class="hbtn" id="pauseBtn" hidden>Pause</button>
+</header>
+<div id="stage"><canvas id="cv" aria-label="Restaurantbord med deg og Kim"></canvas></div>
+<main id="panel"></main>
+<script>
+{
+const $=s=>document.querySelector(s);
+const cv=$('#cv'),cx=cv.getContext('2d'),panel=$('#panel');
+const W=1200,H=600;
+const COLORS=['#ff6b6b','#ffd93d','#6bcb77','#4d96ff','#c77dff','#ff9f45','#3fd0c9'];
+const ORDER=['mouth','fork','eyes','bladder','lungs','glass','legs'];
+const ROLES={
+  mouth:{name:'Munn',keys:[['KeyO','O','Si'],['KeyL','L','Tygg']],tip:'Trykk O når det riktige svaret lyser. Tygg ferdig med L før du snakker.'},
+  fork:{name:'Høyre arm',keys:[['ArrowUp','↑','Opp'],['ArrowDown','↓','Ned']],tip:'Stikk gaffelen rolig i maten og før den til munnen. Ikke til øyet.'},
+  eyes:{name:'Øyne',keys:[['KeyZ','Z','Opp'],['KeyX','X','Blunk'],['KeyC','C','Ned']],tip:'Hold blikket på Kim. Blunk av og til, ellers blir det creepy.'},
+  bladder:{name:'Blære',keys:[['Space','Space','Knip']],tip:'Hold Space når bølgen kommer. Slipp mellom bølgene for å hente krefter.'},
+  lungs:{name:'Lunger',keys:[['KeyR','R','Inn'],['KeyF','F','Ut']],tip:'Hold R for å puste inn og F for å puste ut. Uten luft kommer ordene ut som pip.'},
+  glass:{name:'Venstre arm',keys:[['KeyQ','Q','Opp'],['KeyA','A','Ned']],tip:'Løft vinglasset når Kim skåler, og drikk etterpå. Rolig, ellers søler du.'},
+  legs:{name:'Bein',keys:[['KeyH','H','◀ Vipp'],['KeyJ','J','Vipp ▶']],tip:'Bordet vakler. Hold det i balanse med knærne.'}
+};
+const DEF={2:4,3:5,4:6,5:7,6:7,7:7};
+const COURSES=[{n:'Forrett',f:'#ff9a8b'},{n:'Hovedrett',f:'#7a4a2a'},{n:'Dessert',f:'#f7c6d9'}];
+const QS=[
+ ['Hva jobber du med?',[['Jeg er sykepleier.',8],['Jeg temmer duer. Profesjonelt.',2],['Det får du vite når vi er gift.',-8]]],
+ ['Har du noen hobbyer?',[['Jeg går mye på tur.',7],['Jeg samler navlelo.',-7],['Jeg strikker gensere til nabokattene.',3]]],
+ ['Hva synes du om maten?',[['Nydelig!',7],['Den ser på meg.',-4],['Mamma lager den bedre.',-8]]],
+ ['Hvor vokste du opp?',[['I Bergen. Det regnet.',6],['I en kjeller.',-6],['Overalt. Pappa var sirkusklovn.',3]]],
+ ['Har du husdyr?',[['En katt som heter Sjefen.',8],['Tre hundre maur.',-3],['Ja, men han har rømt. Fire ganger.',2]]],
+ ['Hva er drømmeferien din?',[['Biltur gjennom Italia.',7],['En uke i en ballbinge.',1],['Hjemme. Alene. Gardinene trukket for.',-7]]],
+ ['Liker du barn?',[['Ja, de er morsomme.',6],['Bare grillet.',-10],['I små doser.',2]]],
+ ['Hva er ditt beste talent?',[['Jeg lager god lasagne.',7],['Jeg kan rape alfabetet.',-4],['Jeg kan alle kommunene i Innlandet.',1]]],
+ ['Hva gjør du i helgene?',[['Ser venner og lager mat.',7],['Øver på å være en sofa.',1],['Krangler med folk i kommentarfelt.',-6]]],
+ ['Tror du på kjærlighet ved første blikk?',[['Kanskje ... nå gjør jeg det.',9],['Nei, jeg tror på horoskop.',-2],['Jeg tror på spøkelser. Det står ett bak deg.',-5]]],
+ ['Hva er favorittmaten din?',[['Taco på fredag, selvfølgelig.',7],['Frossenpizza, rett fra fryseren.',-3],['Smør. Bare smør.',-5]]],
+ ['Hva ville du gjort med en million?',[['Reist jorda rundt.',7],['Kjøpt en million tyggegummi.',-2],['Ikke delt dem med deg.',-8]]],
+ ['Er du et morgenmenneske?',[['Ja, jeg elsker frokost.',6],['Jeg sover ikke. Jeg venter.',-6],['Bare på julaften.',2]]],
+ ['Hva synes du om meg så langt?',[['Du er utrolig hyggelig.',9],['Du minner meg om tanta mi.',-4],['Du har to øyne. Fint.',1]]],
+ ['Hva er det rareste du har gjort?',[['Badet i fjorden i januar.',6],['Gått på date med sju sjeler i én kropp.',3],['Spist et helt stearinlys.',-5]]],
+ ['Hvordan var forrige date?',[['Hyggelig, men ingen gnist.',6],['Hun ringte politiet. Det var en misforståelse.',-9],['Han var en pappfigur. Jeg merket det sent.',-1]]]
+];
+const GOOD=['Så fint!','Åh, det liker jeg.','Haha, du er morsom!','Fortell mer!'];
+const MEH=['Eh ... interessant.','Haha, ok?','Du er litt rar. Jeg liker det.'];
+const BAD=['Øh.','Jaha ...','Det var ... ærlig.','Jeg tror jeg må sjekke telefonen.','Okei ...'];
+const FORK=[[0,470,350],[0.35,440,305],[0.72,382,246],[0.9,372,206],[1.12,360,150]];
+const GLASS=[[0,395,368],[0.5,470,285],[0.73,372,262],[0.9,370,215],[1.12,350,150]];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rand=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const lerp=(a,b,t)=>a+(b-a)*t;
+const pct=v=>Math.round(clamp(v,0,1)*100)+' %';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mmss=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const S={n:4,names:[1,2,3,4,5,6,7].map(i=>'Spiller '+i),active:ORDER.slice(0,6),assign:{},phase:'setup',muted:false};
+const held=new Set();
+const on=r=>S.active.includes(r);
+let G=null,SC=1,AC=null,cardRefs={},qid=null;
+
+/* ---------- lyd ---------- */
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume().catch(()=>{});return AC}
+function tone(f,d,type,vol,slide){const a=AC;if(!a||S.muted)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime;o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,f+slide),t+d);g.gain.setValueAtTime(vol||0.1,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+0.02)}
+function noise(d,vol,freq){const a=AC;if(!a||S.muted)return;const n=Math.floor(a.sampleRate*d),b=a.createBuffer(1,n,a.sampleRate),ch=b.getChannelData(0);for(let i=0;i<n;i++)ch[i]=Math.random()*2-1;const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain(),t=a.currentTime;s.buffer=b;f.type='bandpass';f.frequency.value=freq;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);s.connect(f);f.connect(g);g.connect(a.destination);s.start(t)}
+const SFX={bad:()=>tone(240,0.3,'square',0.06,-130),good:()=>{tone(660,0.12,'triangle',0.1);setTimeout(()=>tone(990,0.16,'triangle',0.1),90)},stab:()=>tone(1300,0.05,'square',0.03),nom:()=>tone(320,0.12,'sine',0.14,-160),chew:()=>noise(0.06,0.12,900),tick:()=>tone(1100,0.03,'sine',0.03),growl:()=>tone(70,0.9,'sawtooth',0.1,-25),leak:()=>noise(1.3,0.12,3200),dunk:()=>tone(90,0.45,'sine',0.35,-50),crash:()=>noise(0.7,0.35,500),clink:()=>{tone(2200,0.5,'sine',0.07);tone(2650,0.45,'sine',0.05)},warn:()=>tone(140,0.6,'triangle',0.12,50),pip:()=>tone(1800,0.25,'square',0.04,600)};
+function sfx(n){try{SFX[n]&&SFX[n]()}catch(e){}}
+
+/* ---------- spilltilstand ---------- */
+function newGame(){
+  G={t:0,dur:150,mood:70,lastOops:-10,paused:false,count:3.4,course:0,plate:6,refill:0,anim:0,
+    fork:{t:0.02,v:0,food:false,cd:0},
+    glass:{t:0,v:0,wine:1,cd:0,toast:null,next:rand(16,22),bonus:0,sip:0,refill:0},
+    eyes:{g:0,dv:0,dry:0,closed:0,closedT:0,awayT:0,stareT:0,distract:null,next:rand(7,11),forced:0},
+    lungs:{v:0.5,o2:1,dirs:[],last:0,lowT:0,cd:0},
+    bladder:{p:0.12,stam:1,surge:null,next:rand(5,8),leak:0,puddle:0},
+    legs:{a:0,av:0,next:rand(3,6),cd:0},
+    mouth:{food:0,chew:0,q:null,next:5,empty:0,said:'',saidT:0,used:[]},
+    hunger:0.3,growl:5,toilet:0,faint:0,
+    kim:{line:'Hei! Så hyggelig å endelig møtes.',lineT:4},
+    blame:{},log:[],fx:{shake:0},floats:[]};
+}
+function demo(){newGame();G.count=0;G.fork.t=0.55;G.fork.food=true;G.glass.t=0.5;G.glass.toast={left:5,hold:0};G.mouth.food=1;G.kim.line='Skål for oss!';G.kim.lineT=1e9;G.mouth.said='Jeg temmer duer. Profesjonelt.';G.mouth.saidT=1e9;G.eyes.g=0.1}
+function kimSay(t,d){G.kim.line=t;G.kim.lineT=d||3.4}
+function oops(role,amt,lines,label){
+  if(!G||S.phase!=='play')return;
+  G.mood=clamp(G.mood-amt,0,100);G.blame[role]=(G.blame[role]||0)+amt;
+  G.log.push({t:G.t,role,amt,label});kimSay(Array.isArray(lines)?pick(lines):lines);
+  G.fx.shake=Math.min(12,3+amt);G.lastOops=G.t;
+  G.floats.push({txt:'−'+amt+'  '+ROLES[role].name,col:COLORS[S.assign[role]]||'#fff',x:rand(60,330),y:rand(150,230),t:1.8});
+  sfx('bad');
+}
+function yay(amt,line){G.mood=clamp(G.mood+amt,0,100);kimSay(line);G.floats.push({txt:'+'+amt,col:'#8ff0a4',x:rand(800,1010),y:rand(170,240),t:1.6});sfx('good')}
+
+function update(dt){
+  const g=G;
+  g.fx.shake=Math.max(0,g.fx.shake-dt*30);g.kim.lineT-=dt;g.mouth.saidT-=dt;
+  for(const f of g.floats){f.t-=dt;f.y-=28*dt}
+  g.floats=g.floats.filter(f=>f.t>0);
+  if(g.count>0){g.count-=dt;return}
+  g.t+=dt;
+  if(g.t>=g.dur)return finish(false);
+  if(g.mood<=0)return finish(true);
+  const c=Math.min(2,Math.floor(g.t/(g.dur/3)));
+  if(c!==g.course){g.course=c;g.plate=6;g.refill=0;kimSay(c===1?'Endelig hovedretten!':'Dessert! Det beste med hele kvelden.')}
+  if(g.plate===0){g.refill+=dt;if(g.refill>7){g.plate=4;g.refill=0;kimSay('Servitøren kom med mer mat!')}}
+  g.eyes.forced-=dt;
+  if(g.toilet>0){g.toilet-=dt;if(g.toilet<=0)kimSay('Velkommen tilbake!');return}
+  if(g.faint>0){g.faint-=dt;return}
+  if(g.t-g.lastOops>6)g.mood=Math.min(100,g.mood+0.7*dt);
+  if(on('fork'))upFork(dt);
+  if(on('glass'))upGlass(dt);
+  if(on('eyes'))upEyes(dt);
+  if(on('lungs'))upLungs(dt);
+  if(on('bladder'))upBladder(dt);
+  if(on('legs'))upLegs(dt);
+  upMouth(dt);
+}
+function arm(o,up,down,pow,dt){
+  o.v+=((held.has(up)?pow:0)-(held.has(down)?pow+1:0)-1.4)*dt;o.v*=Math.pow(0.08,dt);o.t+=o.v*dt;
+  if(o.t>1.12){o.t=1.12;o.v=Math.min(o.v,0)}
+}
+function upFork(dt){
+  const f=G.fork;arm(f,'ArrowUp','ArrowDown',6,dt);f.cd-=dt;
+  if(f.t<0){if(f.v<-1.4&&f.cd<=0){oops('fork',2,['Klirr! Stakkars tallerken.','Forsiktig med porselenet!'],'Hamret gaffelen i tallerkenen');f.cd=2}f.t=0;f.v=0}
+  if(f.t<0.07&&!f.food&&G.plate>0&&Math.abs(f.v)<1.3){f.food=true;G.plate--;sfx('stab')}
+  if(f.food&&f.t>0.64&&f.t<0.8){f.food=false;G.mouth.food++;sfx('nom');if(G.mouth.food>3){G.mouth.food=3;oops('fork',4,['Du har jo munnen full!','Hamstrer du?'],'Stappet munnen for full')}}
+  if(f.t>0.88&&f.v>0.5&&f.cd<=0){oops('fork',7,['Gaffel. I øyet. På første date.','Au! Gikk det bra med øyet?'],'Gaffel i øyet');f.cd=2;f.v=-1.5;f.food=false;G.eyes.forced=1.2}
+  G.hunger=Math.min(1,G.hunger+dt/45);
+  if(G.hunger>0.75){G.growl-=dt;if(G.growl<=0){oops('fork',4,['Var det ... magen din?','Det høres ut som det bor en bjørn i deg.'],'Magen rumlet');G.growl=6;sfx('growl')}}
+}
+function upGlass(dt){
+  const g=G.glass;arm(g,'KeyQ','KeyA',7,dt);g.cd-=dt;
+  if(g.t<0){if(g.v<-1.6&&g.cd<=0){oops('glass',2,['Du smalt glasset i bordet!'],'Smalt glasset i bordet');g.cd=2}g.t=0;g.v=0}
+  if(Math.abs(g.v)>1.95&&g.wine>0.05&&g.cd<=0){g.wine=Math.max(0,g.wine-0.25);oops('glass',4,['Oi! Vinen!','Du søler ...'],'Sølte vin');g.cd=1.5}
+  if(g.t>0.9&&g.v>0.5&&g.cd<=0){g.wine=Math.max(0,g.wine-0.3);oops('glass',6,['Du helte vin i ansiktet ditt.','Det var ... en måte å drikke på.'],'Vin i fjeset');g.cd=2;g.v=-1}
+  const atMouth=g.t>0.66&&g.t<0.82&&g.wine>0;
+  if(atMouth){g.wine=Math.max(0,g.wine-0.22*dt);if(on('bladder'))G.bladder.p=Math.min(1,G.bladder.p+0.16*dt)}
+  if(g.bonus>0){g.bonus-=dt;if(atMouth){g.sip+=dt;if(g.sip>0.6){yay(3,'Mm, god vin.');g.bonus=0;g.sip=0}}}
+  if(g.wine<=0.02){g.refill+=dt;if(g.refill>4){g.wine=1;g.refill=0}}
+  g.next-=dt;
+  if(!g.toast&&g.next<=0&&!G.mouth.q){g.toast={left:6,hold:0};kimSay('Skål for oss!',6)}
+  if(g.toast){
+    g.toast.left-=dt;if(g.t>0.38&&g.t<0.62)g.toast.hold+=dt;
+    if(g.toast.hold>=0.8){g.toast=null;g.next=rand(22,32);g.bonus=6;g.sip=0;sfx('clink');yay(7,'Skål! Ta en slurk, da.')}
+    else if(g.toast.left<=0){g.toast=null;g.next=rand(22,32);oops('glass',6,['... Skål alene, da.','Jeg holder glasset i været helt alene her.'],'Glemte å skåle')}
+  }
+}
+function upEyes(dt){
+  const e=G.eyes;e.next-=dt;
+  if(!e.distract&&e.next<=0){e.distract={k:Math.random()<0.5?'fly':'dog',t:5};e.next=rand(9,15)}
+  let pull=0;
+  if(e.distract){e.distract.t-=dt;pull=e.distract.k==='fly'?0.55:-0.55;if(e.distract.t<=0)e.distract=null}
+  e.dv=clamp((e.dv+(Math.random()-0.5)*4*dt)*Math.pow(0.5,dt),-0.4,0.4);
+  e.g=clamp(e.g+(e.dv+pull+(held.has('KeyZ')?1.5:0)-(held.has('KeyC')?1.5:0))*dt,-1,1);
+  e.closed-=dt;
+  const shut=e.closed>0||held.has('KeyX')||e.forced>0;
+  if(shut){e.dry=Math.max(0,e.dry-dt*4);e.closedT+=dt;if(e.closedT>1.8){oops('eyes',4,['Sovner du?','Hallo? Kjeder jeg deg?'],'Sovnet nesten');e.closedT=0}}
+  else{e.closedT=0;e.dry=Math.min(1.3,e.dry+dt/7)}
+  if(!shut&&Math.abs(e.g)>0.35){e.awayT+=dt;if(e.awayT>2){oops('eyes',4,e.g<0?['Øynene mine er her oppe.','Ser du på maten eller på meg?']:['Hva er det du ser på i taket?','Er det noe spennende der oppe?'],'Så bort fra Kim');e.awayT=0}}
+  else e.awayT=Math.max(0,e.awayT-dt);
+  if(e.dry>1){e.stareT+=dt;if(e.stareT>2.5){oops('eyes',3,['Du har ikke blunket på lenge. Det er litt skummelt.','Blunker du aldri?'],'Stirret uten å blunke');e.stareT=0}}else e.stareT=0;
+}
+function upLungs(dt){
+  const l=G.lungs,i=held.has('KeyR'),x=held.has('KeyF');let d=0;
+  if(i&&!x&&l.v<1){l.v=Math.min(1,l.v+0.75*dt);l.o2=Math.min(1,l.o2+0.22*dt);d=1}
+  if(x&&!i&&l.v>0){l.v=Math.max(0,l.v-0.75*dt);d=-1}
+  l.o2-=dt/12;
+  if(d&&d!==l.last){l.dirs.push(G.t);l.last=d}
+  l.dirs=l.dirs.filter(t=>G.t-t<3);l.cd-=dt;
+  if(l.dirs.length>6&&l.cd<=0){oops('lungs',3,['Du peser litt?','Er du nervøs, eller løp du hit?'],'Hyperventilerte');l.cd=3;l.dirs=[]}
+  if(l.o2<0.3){l.lowT+=dt;if(l.lowT>3){oops('lungs',3,['Du er litt blå i ansiktet?','Puster du?'],'Ble blå i ansiktet');l.lowT=0}}else l.lowT=0;
+  if(l.o2<=0){oops('lungs',12,['*DUNK* Rett i tallerkenen.','Hjelp! Er det en lege her?'],'Besvimte');G.faint=2.5;l.o2=0.7;l.v=0.5;G.mouth.food=0;sfx('dunk')}
+}
+function upBladder(dt){
+  const b=G.bladder,k=held.has('Space');b.p=Math.min(1,b.p+dt/70);
+  if(b.surge){
+    const s=b.surge;
+    if(s.warn>0){s.warn-=dt;if(k)b.stam=Math.max(0,b.stam-dt*0.25);else b.stam=Math.min(1,b.stam+dt*0.3)}
+    else{
+      s.len-=dt;
+      if(k&&b.stam>0){b.stam=Math.max(0,b.stam-dt*0.3)}
+      else{b.leak+=dt;if(b.leak>0.35){oops('bladder',12,['... Hva var den lyden?','Ble det plutselig litt varmt her?','Lukter det ... nei. Glem det.'],'Lekkasje');b.puddle++;b.p=Math.max(0,b.p-0.45);b.surge=null;b.leak=0;b.next=rand(5,9);sfx('leak');return}}
+      if(s.len<=0){b.surge=null;b.leak=0;b.next=rand(4,9)*(1.4-b.p)}
+    }
+  }else{
+    if(k)b.stam=Math.max(0,b.stam-dt*0.25);else b.stam=Math.min(1,b.stam+dt*0.3);
+    if(b.p>0.3){b.next-=dt;if(b.next<=0){b.surge={warn:1.2,len:1.2+b.p*1.8};sfx('warn')}}
+  }
+}
+function upLegs(dt){
+  const L=G.legs,push=(held.has('KeyJ')?1:0)-(held.has('KeyH')?1:0);
+  L.next-=dt;if(L.next<=0){L.av+=(Math.random()<0.5?-1:1)*rand(0.35,0.6);L.next=rand(3,6)}
+  L.av=(L.av+(1.2*L.a+push*2.4)*dt)*Math.pow(0.4,dt);L.a+=L.av*dt;L.cd-=dt;
+  if(Math.abs(L.a)>0.5&&L.cd<=0){oops('legs',3,['Bordet vakler!','Jordskjelv?'],'Vaklende bord');L.cd=2.5;G.glass.wine=Math.max(0,G.glass.wine-0.1)}
+  if(Math.abs(L.a)>1){oops('legs',8,['KRÆSJ! Bordet tippet.','Maten min ligger på gulvet.'],'Veltet bordet');L.a=0;L.av=0;G.plate=Math.max(0,G.plate-2);sfx('crash')}
+}
+function upMouth(dt){
+  const m=G.mouth;
+  if(!on('mouth')){if(m.food>0){m.chew+=dt*2.5;if(m.chew>=4){m.chew=0;m.food--;G.hunger=Math.max(0,G.hunger-0.3)}}return}
+  m.next-=dt;
+  if(!m.q&&m.next<=0&&!G.glass.toast){
+    let pool=QS.map((q,i)=>i).filter(i=>!m.used.includes(i));if(!pool.length){m.used=[];pool=QS.map((q,i)=>i)}
+    const i=pick(pool),q=QS[i];m.used.push(i);
+    m.q={id:G.t,text:q[0],opts:q[1].map(o=>({t:o[0],v:o[1]})).sort(()=>Math.random()-0.5),idx:0,cyc:0,left:9};
+  }
+  if(m.q){
+    m.q.cyc+=dt;if(m.q.cyc>1.1){m.q.cyc=0;m.q.idx=(m.q.idx+1)%3;sfx('tick')}
+    m.q.left-=dt;if(m.q.left<=0){m.q=null;m.next=rand(10,14);oops('mouth',6,['... Okei. Stille her, da.','Hallo? Er det noen der inne?'],'Svarte ikke')}
+  }
+}
+function say(){
+  const m=G.mouth;
+  if(!m.q){
+    if(on('bladder')&&G.bladder.p>0.55){G.toilet=5;G.bladder.p=0;G.bladder.surge=null;G.mood=Math.max(0,G.mood-2);m.food=0;G.fork.t=0;G.fork.v=0;G.glass.t=0;G.glass.v=0;m.said='Unnskyld meg, jeg må på do.';m.saidT=2.5;G.log.push({t:G.t,role:'mouth',amt:0,label:'Gikk på do'});kimSay('Selvfølgelig. Jeg venter her.',5);return}
+    m.said=pick(['Mhm.','Så koselig her!','Fint lys.','Ja.']);m.saidT=1.8;return;
+  }
+  const o=m.q.opts[m.q.idx];m.said=o.t;m.saidT=3.2;m.q=null;m.next=rand(12,17);
+  if(on('lungs')){if(G.lungs.v<0.15){m.said='*piiiip*';sfx('pip');return oops('lungs',4,['Hva sa du? Det kom bare et pip.','Var det en fløyte?'],'Pep i stedet for å snakke')}G.lungs.v=Math.max(0,G.lungs.v-0.25)}
+  if(m.food>0)return oops('mouth',6,['Du spyttet mat på meg ...','Ikke snakk med mat i munnen!'],'Snakket med mat i munnen');
+  if(o.v>=5)yay(o.v,pick(GOOD));else if(o.v>0)yay(o.v,pick(MEH));else oops('mouth',-o.v,BAD,'Sa «'+o.t+'»');
+}
+function chew(){
+  const m=G.mouth;
+  if(m.food>0){m.chew++;sfx('chew');if(m.chew>=4){m.chew=0;m.food--;G.hunger=Math.max(0,G.hunger-0.3)}}
+  else{m.empty++;if(m.empty>=8){m.empty=0;oops('mouth',2,['Tygger du ... ingenting?'],'Tygget luft')}}
+}
+function tap(code){
+  if(S.phase!=='play'||!G||G.paused||G.count>0||G.toilet>0||G.faint>0)return;
+  if(code==='KeyX'&&on('eyes'))G.eyes.closed=0.2;
+  if(code==='KeyO'&&on('mouth'))say();
+  if(code==='KeyL'&&on('mouth'))chew();
+}
+
+/* ---------- tegning ---------- */
+function path(pts,t){
+  if(t<=pts[0][0])return[pts[0][1],pts[0][2]];
+  for(let i=1;i<pts.length;i++){if(t<=pts[i][0]){const p=pts[i-1],q=pts[i];let u=(t-p[0])/(q[0]-p[0]);u=u*u*(3-2*u);return[lerp(p[1],q[1],u),lerp(p[2],q[2],u)]}}
+  const l=pts[pts.length-1];return[l[1],l[2]];
+}
+function hexmix(a,b,t){const p=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16));const A=p(a),B=p(b);return'rgb('+A.map((v,i)=>Math.round(lerp(v,B[i],clamp(t,0,1)))).join(',')+')'}
+function rr(x,y,w,h,r){cx.beginPath();if(cx.roundRect)cx.roundRect(x,y,w,h,r);else cx.rect(x,y,w,h)}
+function wrap(text,max){const out=[];let line='';for(const w of text.split(' ')){const t=line?line+' '+w:w;if(cx.measureText(t).width>max&&line){out.push(line);line=w}else line=t}out.push(line);return out}
+function fit(text,max,weight,size){let s=size;do{cx.font=weight+' '+s+'px Nunito, sans-serif';s--}while(cx.measureText(text).width>max&&s>12)}
+function elbow(sx,sy,hx,hy,L1,L2){const dx=hx-sx,dy=hy-sy,d=Math.max(1,Math.min(Math.hypot(dx,dy),L1+L2-0.5)),a=Math.atan2(dy,dx),b=Math.acos(clamp((L1*L1+d*d-L2*L2)/(2*L1*d),-1,1));const e1=[sx+Math.cos(a+b)*L1,sy+Math.sin(a+b)*L1],e2=[sx+Math.cos(a-b)*L1,sy+Math.sin(a-b)*L1];return e1[1]>e2[1]?e1:e2}
+function drawArm(sx,sy,h,col,skin){const e=elbow(sx,sy,h[0],h[1],90,90);cx.strokeStyle=col;cx.lineWidth=19;cx.lineCap='round';cx.lineJoin='round';cx.beginPath();cx.moveTo(sx,sy);cx.lineTo(e[0],e[1]);cx.lineTo(h[0],h[1]);cx.stroke();cx.fillStyle=skin;cx.beginPath();cx.arc(h[0],h[1],10,0,7);cx.fill()}
+function drawRoom(time){
+  let g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#521829');g.addColorStop(1,'#2c0b16');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  cx.fillStyle='rgba(255,210,170,0.045)';for(let x=8;x<W;x+=46)cx.fillRect(x,0,18,330);
+  cx.fillStyle='#2e0d18';cx.fillRect(0,330,W,190);cx.fillStyle='#6a2638';cx.fillRect(0,324,W,9);
+  cx.strokeStyle='rgba(255,200,170,0.08)';cx.lineWidth=2;for(let x=24;x<W;x+=148)cx.strokeRect(x,352,118,148);
+  g=cx.createLinearGradient(0,520,0,H);g.addColorStop(0,'#3d2418');g.addColorStop(1,'#1c100a');cx.fillStyle=g;cx.fillRect(0,520,W,80);
+  cx.strokeStyle='rgba(0,0,0,0.25)';for(let y=540;y<H;y+=22){cx.beginPath();cx.moveTo(0,y);cx.lineTo(W,y);cx.stroke()}
+  for(const x of [70,1130]){g=cx.createRadialGradient(x,190,4,x,190,150);g.addColorStop(0,'rgba(255,200,120,0.35)');g.addColorStop(1,'rgba(255,200,120,0)');cx.fillStyle=g;cx.fillRect(x-150,40,300,300);cx.fillStyle='#c9973f';cx.fillRect(x-4,200,8,26);cx.fillStyle='#ffe1a0';cx.beginPath();cx.moveTo(x-20,200);cx.lineTo(x+20,200);cx.lineTo(x+12,172);cx.lineTo(x-12,172);cx.closePath();cx.fill()}
+  const fl=1+0.05*Math.sin(time*13)+0.03*Math.sin(time*29);
+  g=cx.createRadialGradient(610,330,10,610,330,420*fl);g.addColorStop(0,'rgba(255,190,100,0.30)');g.addColorStop(1,'rgba(255,190,100,0)');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+}
+function drawChair(x,f){cx.fillStyle='#6b3b22';cx.fillRect(x-7,238,14,190);rr(x-12,232,24,14,6);cx.fill();const a=Math.min(x,x+120*f);cx.fillStyle='#7d4729';cx.fillRect(a,414,120,13);cx.fillStyle='#5a301b';cx.fillRect(x-4,427,9,93);cx.fillRect(x+120*f-5,427,9,93)}
+function drawLegs(x,f,col){cx.strokeStyle=col;cx.lineWidth=26;cx.lineCap='round';cx.lineJoin='round';cx.beginPath();cx.moveTo(x+5*f,408);cx.lineTo(x+95*f,418);cx.lineTo(x+100*f,508);cx.stroke();cx.fillStyle='#1a1010';cx.beginPath();cx.ellipse(x+112*f,517,23,9,0,0,7);cx.fill()}
+function drawTorso(x,f,col,ours){
+  cx.fillStyle=col;rr(x-36,268,72,152,28);cx.fill();
+  cx.fillStyle='rgba(0,0,0,0.12)';cx.fillRect(f>0?x-36:x+14,276,22,136);
+  if(ours){cx.fillStyle='#e63946';const bx=x+30,by=282;cx.beginPath();cx.moveTo(bx,by);cx.lineTo(bx-10,by-8);cx.lineTo(bx-10,by+8);cx.closePath();cx.moveTo(bx,by);cx.lineTo(bx+10,by-8);cx.lineTo(bx+10,by+8);cx.closePath();cx.fill();cx.beginPath();cx.arc(bx,by,4,0,7);cx.fill()}
+  else{cx.fillStyle='#ffd166';for(let i=0;i<7;i++){const a=Math.PI*(0.25+i*0.08);cx.beginPath();cx.arc(x-6+Math.cos(a)*26*f,262+Math.sin(a)*24,3,0,7);cx.fill()}}
+}
+function drawHead(o){
+  cx.save();cx.translate(o.x,o.y);cx.scale(o.f,1);
+  if(o.long){cx.fillStyle=o.hair;rr(-52,-38,50,104,22);cx.fill()}
+  cx.fillStyle=o.skin;cx.fillRect(-12,30,24,42);
+  cx.beginPath();cx.ellipse(0,0,44,50,0,0,Math.PI*2);cx.fill();
+  cx.beginPath();cx.moveTo(40,-10);cx.quadraticCurveTo(60,8,40,14);cx.fill();
+  if(o.cheek>0){cx.beginPath();cx.ellipse(27,22,9+o.cheek*5,9+o.cheek*4,0,0,7);cx.fill()}
+  if(o.blush){cx.fillStyle='rgba(255,90,110,0.35)';cx.beginPath();cx.ellipse(22,10,9,6,0,0,7);cx.fill()}
+  cx.fillStyle='rgba(0,0,0,0.12)';cx.beginPath();cx.ellipse(-8,4,8,12,0,0,7);cx.fill();
+  cx.fillStyle=o.hair;cx.beginPath();cx.ellipse(-4,-22,47,32,0,Math.PI*0.93,Math.PI*2.04);cx.closePath();cx.fill();
+  cx.beginPath();cx.ellipse(18,-40,22,10,0.3,0,7);cx.fill();
+  if(o.shut){cx.strokeStyle='#3a2020';cx.lineWidth=3;cx.beginPath();cx.moveTo(18,-9);cx.quadraticCurveTo(26,-4,34,-9);cx.stroke()}
+  else{cx.fillStyle=o.red?'#ffb0b0':'#fff';cx.beginPath();cx.ellipse(26,-10,8,9,0,0,7);cx.fill();if(o.red){cx.strokeStyle='#e0303a';cx.lineWidth=1;cx.beginPath();cx.moveTo(19,-12);cx.lineTo(24,-10);cx.moveTo(20,-5);cx.lineTo(25,-8);cx.stroke()}cx.fillStyle='#2b1a14';cx.beginPath();cx.arc(29,-10-o.g*5,4,0,7);cx.fill()}
+  cx.strokeStyle=o.hair;cx.lineWidth=4;cx.lineCap='round';cx.beginPath();cx.moveTo(16,-26-o.brow*0.5);cx.lineTo(35,-26+o.brow*2);cx.stroke();
+  if(o.open>0){cx.fillStyle='#5a1a22';cx.beginPath();cx.ellipse(31,26,6,3+o.open*5,0,0,7);cx.fill()}
+  else{cx.strokeStyle='#7a2b2b';cx.lineWidth=3;cx.beginPath();cx.moveTo(23,25);cx.quadraticCurveTo(30,25+o.smile*9,38,23);cx.stroke()}
+  cx.restore();
+}
+function drawGlass(x,y,wine,tilt){
+  cx.save();cx.translate(x,y);cx.rotate(tilt);
+  cx.strokeStyle='rgba(255,255,255,0.85)';cx.lineWidth=2.5;cx.beginPath();cx.moveTo(-11,18);cx.lineTo(11,18);cx.moveTo(0,18);cx.lineTo(0,-4);cx.stroke();
+  cx.beginPath();cx.moveTo(-13,-36);cx.quadraticCurveTo(-14,-4,0,-4);cx.quadraticCurveTo(14,-4,13,-36);
+  cx.fillStyle='rgba(255,255,255,0.13)';cx.fill();
+  if(wine>0.01){cx.save();cx.clip();cx.fillStyle='#8e1330';cx.fillRect(-16,-4-26*wine,32,26*wine+2);cx.restore()}
+  cx.stroke();cx.restore();
+}
+function drawFork(x,y,ang,food,col){
+  cx.save();cx.translate(x,y);cx.rotate(ang);cx.strokeStyle='#d9dde3';cx.lineWidth=4;cx.lineCap='round';
+  cx.beginPath();cx.moveTo(-12,0);cx.lineTo(22,0);cx.stroke();cx.lineWidth=2;cx.beginPath();for(const o of [-4,0,4]){cx.moveTo(22,o);cx.lineTo(33,o)}cx.stroke();
+  if(food){cx.fillStyle=col;cx.beginPath();cx.arc(31,0,7,0,7);cx.fill();cx.fillStyle='rgba(255,255,255,0.35)';cx.beginPath();cx.arc(29,-3,2.5,0,7);cx.fill()}
+  cx.restore();
+}
+function drawPlate(x,n,col){
+  cx.fillStyle='#fdfbf7';cx.beginPath();cx.ellipse(x,389,58,11,0,0,7);cx.fill();cx.strokeStyle='#d8cfc2';cx.lineWidth=2;cx.beginPath();cx.ellipse(x,388,40,6,0,0,7);cx.stroke();
+  for(let i=0;i<n;i++){const px=x-30+(i%3)*28+(i>2?14:0),py=i>2?378:384;cx.fillStyle=col;cx.beginPath();cx.ellipse(px,py,9,6,0,0,7);cx.fill();cx.fillStyle='rgba(255,255,255,0.3)';cx.beginPath();cx.ellipse(px-3,py-2,3,2,0,0,7);cx.fill()}
+}
+function drawTable(time){
+  cx.save();cx.translate(600,525);cx.rotate(G.legs.a*0.1);cx.translate(-600,-525);
+  cx.fillStyle='#3a2317';cx.fillRect(352,440,16,85);cx.fillRect(832,440,16,85);
+  const g=cx.createLinearGradient(0,386,0,452);g.addColorStop(0,'#fff8ec');g.addColorStop(1,'#dcc9af');cx.fillStyle=g;
+  cx.beginPath();cx.moveTo(312,386);cx.lineTo(888,386);cx.lineTo(892,440);for(let x=892;x>310;x-=24)cx.quadraticCurveTo(x-12,454,x-24,440);cx.closePath();cx.fill();
+  cx.strokeStyle='rgba(140,100,70,0.18)';cx.lineWidth=2;for(const x of [400,520,680,800]){cx.beginPath();cx.moveTo(x,394);cx.lineTo(x+5,442);cx.stroke()}
+  cx.fillStyle='#fffdf7';cx.fillRect(312,383,576,5);
+  const col=COURSES[G.course].f;drawPlate(470,G.plate,col);drawPlate(730,4,col);
+  cx.fillStyle='#1f4a2c';rr(545,322,22,66,6);cx.fill();cx.fillRect(551,296,10,30);cx.fillStyle='#f3e3c3';cx.fillRect(547,345,18,20);cx.fillStyle='#8e1330';cx.fillRect(551,292,10,6);
+  cx.fillStyle='#c9973f';cx.beginPath();cx.ellipse(610,386,18,5,0,0,7);cx.fill();cx.fillStyle='#f7eedc';cx.fillRect(603,338,14,48);
+  const fl=1+0.08*Math.sin(time*20)+0.05*Math.sin(time*33);
+  cx.save();cx.translate(610,334);cx.scale(1,fl);cx.fillStyle='#ffb347';cx.beginPath();cx.moveTo(0,-20);cx.quadraticCurveTo(9,-4,0,2);cx.quadraticCurveTo(-9,-4,0,-20);cx.fill();cx.fillStyle='#fff3c4';cx.beginPath();cx.ellipse(0,-4,3,6,0,0,7);cx.fill();cx.restore();
+  cx.restore();
+}
+function drawDog(time){const y=470+Math.sin(time*4)*3;cx.fillStyle='#a0663a';cx.beginPath();cx.arc(600,y,22,0,7);cx.fill();cx.fillStyle='#6e4224';cx.beginPath();cx.ellipse(580,y-6,8,16,0.4,0,7);cx.ellipse(620,y-6,8,16,-0.4,0,7);cx.fill();cx.fillStyle='#111';cx.beginPath();cx.arc(592,y-4,3,0,7);cx.arc(608,y-4,3,0,7);cx.fill();cx.beginPath();cx.ellipse(600,y+6,5,4,0,0,7);cx.fill();cx.fillStyle='#ff7b93';cx.beginPath();cx.ellipse(600,y+15,4,6,0,0,7);cx.fill()}
+function drawFly(time){const x=600+90*Math.sin(time*2.7),y=150+20*Math.sin(time*7.1);cx.fillStyle='rgba(220,235,255,0.6)';const w=Math.sin(time*60)*3;cx.beginPath();cx.ellipse(x-4,y-6+w,6,3,-0.5,0,7);cx.ellipse(x+4,y-6-w,6,3,0.5,0,7);cx.fill();cx.fillStyle='#111';cx.beginPath();cx.arc(x,y,5,0,7);cx.fill()}
+function bubble(x,y,w,text,tx,ty,bg,fg){
+  cx.font='700 21px Nunito, sans-serif';const lines=wrap(text,w-28),h=lines.length*26+20;
+  cx.fillStyle=bg;rr(x,y,w,h,16);cx.fill();const bx=clamp(tx,x+24,x+w-24);cx.beginPath();cx.moveTo(bx-10,y+h-2);cx.lineTo(tx,ty);cx.lineTo(bx+10,y+h-2);cx.closePath();cx.fill();
+  cx.fillStyle=fg;cx.textBaseline='top';lines.forEach((l,i)=>cx.fillText(l,x+14,y+11+i*26));
+}
+function drawQ(q){
+  const x=360,y=10,w=480,h=168;cx.fillStyle='#fff6e8';rr(x,y,w,h,18);cx.fill();
+  cx.textBaseline='top';cx.fillStyle='#2a0b15';fit('Kim: '+q.text,w-32,'800',22);cx.fillText('Kim: '+q.text,x+16,y+12);
+  q.opts.forEach((o,i)=>{const oy=y+46+i*34;if(i===q.idx){cx.fillStyle='#ffc857';rr(x+10,oy-4,w-20,30,10);cx.fill()}cx.fillStyle='#2a0b15';fit('▶ '+o.t,w-40,i===q.idx?'800':'600',19);cx.fillText((i===q.idx?'▶ ':'   ')+o.t,x+20,oy)});
+  cx.fillStyle='rgba(42,11,21,0.15)';cx.fillRect(x+16,y+h-14,w-32,6);cx.fillStyle='#c2203f';cx.fillRect(x+16,y+h-14,(w-32)*clamp(q.left/9,0,1),6);
+}
+function vignette(col,a){const g=cx.createRadialGradient(W/2,H/2,H*0.35,W/2,H/2,W*0.65);g.addColorStop(0,'rgba('+col+',0)');g.addColorStop(1,'rgba('+col+','+a+')');cx.fillStyle=g;cx.fillRect(0,0,W,H)}
+function bigText(t,s,y){cx.fillStyle='#fff';cx.textAlign='center';cx.textBaseline='middle';cx.font='700 '+s+'px Fredoka, sans-serif';cx.fillText(t,W/2,y);cx.textAlign='left'}
+function render(time){
+  cx.setTransform(SC,0,0,SC,0,0);cx.save();
+  if(G.fx.shake>0)cx.translate(rand(-1,1)*G.fx.shake,rand(-1,1)*G.fx.shake);
+  drawRoom(time);drawChair(235,1);drawChair(965,-1);
+  const away=G.toilet>0,e=G.eyes,l=G.lungs,m=G.mouth,play=S.phase==='play';
+  const shut=e.forced>0||(play&&on('eyes')&&(e.closed>0||held.has('KeyX')));
+  if(G.bladder.puddle>0){cx.fillStyle='rgba(235,215,110,0.45)';cx.beginPath();cx.ellipse(300,545,30+G.bladder.puddle*22,8+G.bladder.puddle*2,0,0,7);cx.fill()}
+  const skin=hexmix(l.cd>0?'#f0a088':'#f1c39e','#8fb0e0',(0.4-l.o2)/0.4);
+  const gH=path(GLASS,G.glass.t),fH=path(FORK,G.fork.t),kimToast=!!G.glass.toast,kH=kimToast?[730,285]:[800,368];
+  if(!away){drawLegs(305,1,'#2b2f4a');drawArm(298,286,gH,'#2f5bb8',skin)}
+  drawLegs(895,-1,'#3a2c25');drawArm(902,286,[835,378],'#25876a','#c98d64');
+  if(!away){drawTorso(300,1,'#3b6fd6',true);drawHead({x:305,y:212,f:1,skin,hair:'#5b3a1e',g:e.g,shut,red:e.dry>0.6,smile:0.5,open:m.saidT>0?Math.abs(Math.sin(time*16)):(l.o2<0.3?0.8:0),cheek:m.food,brow:0})}
+  else{cx.fillStyle='#fff6e8';rr(225,300,150,54,12);cx.fill();cx.fillStyle='#2a0b15';cx.font='800 22px Nunito, sans-serif';cx.textBaseline='middle';cx.fillText('På do ... '+Math.ceil(G.toilet),240,327)}
+  const km=G.mood;drawTorso(900,-1,'#2f9e7a',false);
+  drawHead({x:895,y:212,f:-1,skin:'#c98d64',hair:'#2a1630',long:true,g:0,shut:(time%3.3)<0.13,red:false,smile:clamp((km-45)/35,-1,1),open:G.kim.lineT>0&&G.kim.lineT<900?Math.max(0,Math.sin(time*15))*0.6:0,cheek:0,brow:clamp((50-km)/14,-1.5,3),blush:km>75});
+  drawTable(time);
+  if(e.distract&&e.distract.k==='dog')drawDog(time);
+  drawGlass(kH[0],kH[1],0.55,0);drawArm(888,290,kH,'#2f9e7a','#c98d64');
+  if(!away){
+    const tilt=G.glass.t>0.6?-clamp((G.glass.t-0.6)/0.15,0,1)*0.9:0;drawGlass(gH[0],gH[1],G.glass.wine,tilt);
+    cx.fillStyle=skin;cx.beginPath();cx.arc(gH[0],gH[1],10,0,7);cx.fill();
+    drawFork(fH[0],fH[1],lerp(Math.PI/2,Math.PI,clamp(G.fork.t/0.6,0,1)),G.fork.food,COURSES[G.course].f);
+    drawArm(312,290,fH,'#3b6fd6',skin);
+  }
+  if(m.q)drawQ(m.q);
+  if(e.distract&&e.distract.k==='fly')drawFly(time);
+  if(G.kim.lineT>0)bubble(870,16,318,G.kim.line,880,165,'#fbeee6','#2a0b15');
+  if(m.saidT>0&&m.said&&!away)bubble(12,16,320,m.said,318,160,'#2a0b15','#fbeee6');
+  for(const f of G.floats){cx.globalAlpha=clamp(f.t,0,1);cx.font='800 26px Fredoka, sans-serif';cx.lineWidth=5;cx.strokeStyle='#1d0a10';cx.strokeText(f.txt,f.x,f.y);cx.fillStyle=f.col;cx.fillText(f.txt,f.x,f.y);cx.globalAlpha=1}
+  cx.restore();
+  if(l.o2<0.4)vignette('40,80,200',(0.4-l.o2)*1.6);
+  if(e.dry>0.6)vignette('220,30,40',(e.dry-0.6)*0.9);
+  if(G.bladder.surge&&!away){const s=G.bladder.surge;vignette('240,200,60',s.warn>0?0.25:0.45+0.15*Math.sin(time*20));if(s.warn<=0&&!held.has('Space'))bigText('KNIP!',64,H-70)}
+  if(shut&&!away){cx.fillStyle='rgba(8,2,4,0.96)';cx.fillRect(0,0,W,H);cx.fillStyle='#6d5058';cx.font='700 24px Nunito, sans-serif';cx.textAlign='center';cx.fillText(e.forced>0?'Au! Øyet!':'*blunk*',W/2,H/2);cx.textAlign='left'}
+  if(G.faint>0){cx.fillStyle='rgba(0,0,0,0.9)';cx.fillRect(0,0,W,H);bigText('Besvimt ...',54,H/2)}
+  if(play&&G.count>0){cx.fillStyle='rgba(20,5,10,0.55)';cx.fillRect(0,0,W,H);bigText(G.count>0.4?String(Math.ceil(G.count-0.4)):'Kjør!',120,H/2-20);cx.font='700 26px Nunito, sans-serif';bigText('Kim kommer bort til bordet ...',28,H/2+70)}
+  if(play&&G.paused){cx.fillStyle='rgba(20,5,10,0.7)';cx.fillRect(0,0,W,H);bigText('Pause',80,H/2-20);bigText('Trykk Esc for å fortsette',26,H/2+50)}
+}
+
+/* ---------- panel og HUD ---------- */
+function hud(){
+  const m=Math.round(G.mood),f=$('#mfill');f.style.width=G.mood+'%';f.style.background='hsl('+(G.mood*1.2)+',75%,55%)';$('#mval').textContent=S.phase==='play'||S.phase==='end'?m:'–';
+  $('#course').textContent=S.phase==='play'||S.phase==='end'?COURSES[G.course].n:'Før maten';$('#clock').textContent=mmss(G.dur-G.t);
+  $('#pauseBtn').hidden=S.phase!=='play';$('#pauseBtn').textContent=G.paused?'Fortsett':'Pause';
+}
+function renderSetup(){
+  S.phase='setup';demo();
+  panel.innerHTML=`<div class="wrap setup"><div>
+    <h1>Én kropp, sju sjeler</h1>
+    <p class="lead">Dere er én person på første date med Kim. Hver av dere styrer én kroppsdel, og bare sammen kan dere få Kim til å ville møtes igjen.</p>
+    <p class="small">Alle spiller på samme tastatur, eller trykker på knappene på en delt nettbrettskjerm. Daten varer i to og et halvt minutt.</p>
+    <div class="lbl">Antall spillere</div>
+    <div class="seg">${[2,3,4,5,6,7].map(n=>`<button data-n="${n}" class="${n===S.n?'on':''}" aria-pressed="${n===S.n}">${n}</button>`).join('')}</div>
+    <div class="lbl">Navn</div>
+    <div class="names">${S.names.slice(0,S.n).map((nm,i)=>`<input id="name${i}" style="--pc:${COLORS[i]}" maxlength="16" value="${esc(nm)}" aria-label="Navn på spiller ${i+1}">`).join('')}</div>
+  </div><div>
+    <div class="lbl">Kroppsdeler som er med</div>
+    <div class="roles">${ORDER.map(r=>`<button class="rchip" data-r="${r}" aria-pressed="${on(r)}"><b>${ROLES[r].name} ${ROLES[r].keys.map(k=>`<kbd>${k[1]}</kbd>`).join(' ')}</b><span>${ROLES[r].tip}</span></button>`).join('')}</div>
+    <p class="warn" id="warn"></p>
+    <div class="btns"><button class="big" id="dealBtn">Fordel kroppsdeler</button><button class="ghost" id="muteBtn">Lyd: ${S.muted?'av':'på'}</button></div>
+  </div></div>`;
+  panel.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{S.n=+b.dataset.n;S.active=ORDER.slice(0,DEF[S.n]);renderSetup()});
+  panel.querySelectorAll('.names input').forEach((inp,i)=>inp.oninput=()=>{S.names[i]=inp.value.trim()||'Spiller '+(i+1)});
+  panel.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=b.dataset.r;S.active=on(r)?S.active.filter(x=>x!==r):ORDER.filter(x=>x===r||on(x));b.setAttribute('aria-pressed',on(r));check()});
+  $('#dealBtn').onclick=deal;$('#muteBtn').onclick=e=>{S.muted=!S.muted;e.target.textContent='Lyd: '+(S.muted?'av':'på')};
+  check();
+}
+function check(){const ok=S.active.length>=S.n;$('#dealBtn').disabled=!ok;$('#warn').textContent=ok?'':`Velg minst ${S.n} kroppsdeler, så alle får minst én.`}
+function deal(){
+  const r=[...S.active].sort(()=>Math.random()-0.5),p=[...Array(S.n).keys()].sort(()=>Math.random()-0.5);
+  S.assign={};r.forEach((x,i)=>S.assign[x]=p[i%S.n]);S.phase='deal';demo();
+  panel.innerHTML=`<div class="wrap"><h2>Kroppsdelene er fordelt</h2><p class="lead">Finn tastene dine, og hold fingrene klare. Enter starter daten.</p>
+  <div class="deal">${[...Array(S.n).keys()].map(i=>`<div class="pblock" style="--pc:${COLORS[i]}"><span class="who">${esc(S.names[i])}</span><ul>${S.active.filter(r=>S.assign[r]===i).map(r=>`<li><b>${ROLES[r].name}</b>${ROLES[r].keys.map(k=>`<kbd>${k[1]}</kbd> ${k[2]}`).join(' · ')}<span>${ROLES[r].tip}</span></li>`).join('')}</ul></div>`).join('')}</div>
+  <div class="btns"><button class="big" id="startBtn">Start daten</button><button class="ghost" id="reBtn">Fordel på nytt</button><button class="ghost" id="backBtn">Endre lag</button></div></div>`;
+  $('#startBtn').onclick=startGame;$('#reBtn').onclick=deal;$('#backBtn').onclick=renderSetup;
+}
+function startGame(){
+  ac();if(document.activeElement)document.activeElement.blur();newGame();S.phase='play';held.clear();
+  panel.innerHTML=`<div class="cards">${S.active.map(r=>{const p=S.assign[r];return`<div class="card" id="c-${r}" style="--pc:${COLORS[p]}"><div class="ct"><b>${ROLES[r].name}</b><span class="who">${esc(S.names[p])}</span></div><div class="st"></div><div class="bar"><i></i></div>${r==='lungs'||r==='bladder'?'<div class="bar thin"><i></i></div>':''}${r==='mouth'?'<ol class="qo"></ol>':''}<div class="keys">${ROLES[r].keys.map(k=>`<button class="key" data-code="${k[0]}"><kbd>${k[1]}</kbd>${k[2]}</button>`).join('')}</div></div>`}).join('')}</div>`;
+  cardRefs={};qid=null;
+  for(const r of S.active){const c=$('#c-'+r);cardRefs[r]={c,st:c.querySelector('.st'),bars:[...c.querySelectorAll('.bar i')],qo:c.querySelector('.qo'),keys:[...c.querySelectorAll('.key')],last:''}}
+  panel.querySelectorAll('.key').forEach(b=>{
+    const code=b.dataset.code,up=()=>held.delete(code);
+    b.addEventListener('pointerdown',e=>{e.preventDefault();ac();try{b.setPointerCapture(e.pointerId)}catch(_){}if(!held.has(code)){held.add(code);tap(code)}});
+    b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);b.addEventListener('contextmenu',e=>e.preventDefault());
+  });
+}
+const STAT={
+  mouth:()=>{const m=G.mouth;if(m.q)return{t:`Kim venter på svar! ${Math.ceil(m.q.left)} s`+(m.food?' · tygg først!':''),v:[m.q.left/9],a:true};if(on('bladder')&&G.bladder.p>0.55)return{t:'Trykk O for å gå på do',v:[m.food/3],a:false};return{t:m.food?`Mat i munnen: ${m.food}. Tygg!`:'Munnen er tom',v:[m.food/3],a:m.food>=3}},
+  fork:()=>({t:(G.fork.food?'Mat på gaffelen! ':G.plate?'':'Tallerkenen er tom. ')+'Sult '+pct(G.hunger),v:[G.hunger],a:G.hunger>0.75}),
+  eyes:()=>{const e=G.eyes,shut=e.closed>0||held.has('KeyX')||e.forced>0;return{t:(shut?'Øynene er lukket':Math.abs(e.g)>0.35?(e.g>0?'Ser opp! Trykk C':'Ser ned! Trykk Z'):'Øyekontakt')+' · tørrhet '+pct(e.dry),v:[Math.min(1,e.dry)],a:(!shut&&Math.abs(e.g)>0.35)||e.dry>0.85||e.closedT>1}},
+  bladder:()=>{const b=G.bladder;return{t:b.surge?(b.surge.warn>0?'Bølge på vei ...':'BØLGE! Hold Space!'):`Trykk ${pct(b.p)} · knipekraft ${pct(b.stam)}`,v:[b.p,b.stam],a:!!b.surge}},
+  lungs:()=>{const l=G.lungs;return{t:`Oksygen ${pct(l.o2)} · lungene ${l.v>0.97?'fulle, pust ut':l.v<0.03?'tomme, pust inn':pct(l.v)}`,v:[l.o2,l.v],a:l.o2<0.35}},
+  glass:()=>{const g=G.glass;return{t:g.toast?`Kim skåler! Løft glasset · ${Math.ceil(g.toast.left)} s`:g.bonus>0?'Drikk en slurk nå!':'Vin i glasset '+pct(g.wine),v:[g.wine],a:!!g.toast}},
+  legs:()=>{const a=G.legs.a;return{t:Math.abs(a)<0.25?'Bordet står stødig':a>0?'Vipper mot Kim! Trykk H':'Vipper mot deg! Trykk J',v:[Math.min(1,Math.abs(a))],a:Math.abs(a)>0.4}}
+};
+function cards(){
+  for(const r of S.active){
+    const R=cardRefs[r];if(!R)continue;const s=STAT[r]();
+    if(R.last!==s.t){R.st.textContent=s.t;R.last=s.t}
+    s.v.forEach((v,i)=>{if(R.bars[i])R.bars[i].style.width=Math.round(clamp(v,0,1)*100)+'%'});
+    R.c.classList.toggle('alarm',s.a);
+    for(const k of R.keys)k.classList.toggle('on',held.has(k.dataset.code));
+    if(R.qo){const q=G.mouth.q,id=q?q.id:null;if(id!==qid){qid=id;R.qo.innerHTML='';if(q)q.opts.forEach(o=>{const li=document.createElement('li');li.textContent=o.t;R.qo.appendChild(li)})}if(q)[...R.qo.children].forEach((li,i)=>li.classList.toggle('hi',i===q.idx))}
+  }
+}
+function finish(left){
+  S.phase='end';const m=Math.round(G.mood);G.eyes.forced=0;G.eyes.closed=0;G.floats=[];G.bladder.surge=null;G.faint=0;G.toilet=0;
+  const v=left?['Kim reiste seg og gikk.','Midt i '+COURSES[G.course].n.toLowerCase()+'en. Uten å betale.','Nei, nå går jeg.']:
+    m>=80?['Kim vil møtes igjen!','Andre date er allerede booket. Sju sjeler jubler.','Dette må vi gjøre igjen!']:
+    m>=55?['Kim ga deg en klem. Kanskje?','Det var hyggelig, sa Kim. Det kan bety hva som helst.','Det var ... hyggelig. Tror jeg.']:
+    m>=30?['Kim løp til bussen.','Bussen går om tre timer, men Kim ville ikke ta noen sjanser.','Jeg må rekke bussen!']:
+    ['Kim har blokkert deg overalt.','Også på e-post. Og i borettslagets Facebook-gruppe.','Hadet.'];
+  kimSay(v[2],1e9);G.mouth.saidT=0;
+  const per=[...Array(S.n).keys()].map(i=>{const roles=S.active.filter(r=>S.assign[r]===i);return{i,roles,pts:roles.reduce((s,r)=>s+(G.blame[r]||0),0)}}).sort((a,b)=>b.pts-a.pts);
+  const max=Math.max(1,...per.map(p=>p.pts)),worst=G.log.filter(x=>x.amt>0).sort((a,b)=>b.amt-a.amt).slice(0,5);
+  panel.innerHTML=`<div class="wrap end"><div><h2>${esc(v[0])}</h2><p class="lead">${esc(v[1])}</p>
+    <p>Stemning til slutt: <b>${m}</b> av 100 · ${G.log.filter(x=>x.amt>0).length} uhell${left?' · daten varte '+mmss(G.t):''}</p>
+    <div class="btns"><button class="big" id="againBtn">Ny date, nye kroppsdeler</button><button class="ghost" id="teamBtn">Endre lag</button></div></div>
+    <div><h3>Hvem ødela mest?</h3>${per.map(p=>`<div class="brow" style="--pc:${COLORS[p.i]}"><span class="nm">${esc(S.names[p.i])}<span class="rl">${p.roles.map(r=>ROLES[r].name).join(', ')}</span></span><span class="bb"><i style="width:${Math.round(p.pts/max*100)}%"></i></span><span class="pt">−${p.pts}</span></div>`).join('')}
+    <h3>Verste øyeblikk</h3>${worst.length?`<ol class="moments">${worst.map(x=>`<li>${esc(x.label)} <small>${esc(ROLES[x.role].name)}, ${esc(S.names[S.assign[x.role]]||'')} · −${x.amt} etter ${mmss(x.t)}</small></li>`).join('')}</ol>`:'<p>Ingen uhell i det hele tatt. Mistenkelig.</p>'}</div></div>`;
+  $('#againBtn').onclick=deal;$('#teamBtn').onclick=renderSetup;
+}
+
+/* ---------- input og løkke ---------- */
+const CODES=new Set(Object.values(ROLES).flatMap(r=>r.keys.map(k=>k[0])));
+addEventListener('keydown',e=>{
+  if(e.target&&e.target.tagName==='INPUT')return;
+  if(CODES.has(e.code)&&S.phase==='play'){e.preventDefault();if(!held.has(e.code)){held.add(e.code);tap(e.code)}return}
+  if(e.code==='Escape'&&S.phase==='play'){G.paused=!G.paused;held.clear()}
+  if(e.code==='Enter'&&S.phase==='deal'){e.preventDefault();startGame()}
+});
+addEventListener('keyup',e=>held.delete(e.code));
+addEventListener('blur',()=>held.clear());
+$('#pauseBtn').onclick=e=>{G.paused=!G.paused;held.clear();e.target.blur()};
+function resize(){const r=cv.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1);cv.width=Math.max(1,Math.round(r.width*d));cv.height=Math.max(1,Math.round(r.height*d));SC=cv.width/W}
+const ro=new ResizeObserver(resize);ro.observe(cv);
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(S.phase==='play'&&!G.paused)update(dt);
+  render(now/1000);hud();if(S.phase==='play')cards();
+  requestAnimationFrame(frame);
+}
+function boot(data){
+  if(data&&data.n>=2&&data.n<=7){S.n=data.n;if(Array.isArray(data.names))S.names=data.names.slice(0,7);if(Array.isArray(data.active))S.active=data.active.filter(r=>ORDER.includes(r))}
+  renderSetup();resize();requestAnimationFrame(frame);
+}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>({n:S.n,names:S.names,active:S.active}));
+if(hot&&hot.ready)hot.ready(boot);else boot((hot&&hot.data)||{});
+}
+</script>
+</body>
+</html>

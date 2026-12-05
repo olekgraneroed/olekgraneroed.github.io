@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="nb">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gratis parkering utløper NÅ · 10/10</title>
+<style>
+:root{color-scheme:dark;font:16px/1.4 system-ui;color:#fff0d2;background:#151824}*{box-sizing:border-box}body{margin:0}main{max-width:1300px;margin:auto;padding:12px}h1{font-size:clamp(18px,3vw,31px);margin:0 0 8px}small{color:#83d8d1;font-weight:800;letter-spacing:.16em}canvas{display:block;width:100%;height:auto;border:2px solid #cba782;border-radius:8px;background:#282638}button,select{font:inherit;font-weight:750;color:inherit;background:#253d51;border:1px solid #98aeb0;border-radius:8px;padding:10px 15px;touch-action:none;user-select:none}button:focus-visible,select:focus-visible,canvas:focus-visible{outline:3px solid #ffe594;outline-offset:3px}button:active{background:#365e70}.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:9px 0}#start{background:#ffe29d;color:#25222b;border-color:#ffe29d}#controls button{min-width:55px;min-height:48px}#brake{background:#733d3b}#hint{margin:8px 0;min-height:1.5em}#guide{color:#c1bdc7;font-size:.88rem}a{color:#8ee6d7}
+</style><link rel="stylesheet" href="../embed.css"></head><body><main>
+<small>VI STENGER OM SEKS MINUTTER · 10/10</small><h1>Gratis parkering utløper NÅ</h1>
+<canvas id="board" width="1200" height="675" tabindex="0" aria-label="Parkeringsrampe med handlevogn, sofa, bokser og vognskur"></canvas>
+<p id="hint" role="status" aria-live="polite">Styr unna sofaen og boksene. Stopp helt i vognskuret.</p>
+<div class="bar"><button id="start">Start løpet</button><button id="sound" aria-pressed="false">Lyd av</button><label>Vogn <select id="rider"><option value="teal">Turkis</option><option value="pink">Rosa</option><option value="gold">Gul</option><option value="violet">Lilla</option></select></label></div>
+<div class="bar" id="controls" aria-label="Spillkontroller"><button id="left" aria-label="Styr mot venstre">◀</button><button id="right" aria-label="Styr mot høyre">▶</button><button id="brake">Brems</button><button id="reverse">Rygg</button></div>
+<p id="guide">Tastatur: A/D eller ←/→ styrer · mellomrom bremser · S/↓ rygger · R starter på nytt. Et soloforsøk; ikke nettflerspiller.</p>
+</main>
+<script src="../packed-loader.js" data-scripts='["../bridge.js","engine.js","preview.js"]'></script></body></html>

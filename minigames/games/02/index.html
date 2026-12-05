@@ -1,0 +1,14 @@
+<!doctype html><html lang="nb"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Måke i sivil • 02/10</title>
+<style>
+:root{color-scheme:dark;--bg:#10192d;--ink:#fff0cc;--muted:#acbdd5;--gold:#ffce56}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#29465b,var(--bg) 63%);color:var(--ink);font:15px system-ui,sans-serif;min-height:100vh}
+main{max-width:1304px;margin:auto;padding:14px 16px 20px}header{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:10px}h1{font-size:clamp(18px,3vw,29px);margin:0}small{display:block;letter-spacing:.14em;color:var(--gold);font-weight:800;font-size:10px;margin-bottom:4px;text-transform:uppercase}.badge{border:1px solid #5c6e8d;background:#15213a;padding:6px 9px;border-radius:5px;color:var(--muted);font:700 11px ui-monospace,monospace;white-space:nowrap}canvas{width:100%;height:auto;display:block;background:#222e3f;outline:1px solid #7a8fb0;border-radius:9px;touch-action:none;image-rendering:pixelated;cursor:crosshair}canvas:focus-visible,button:focus-visible{outline:3px solid #ffd267;outline-offset:3px}
+footer{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}button{font:700 13px system-ui;color:var(--ink);background:#223653;border:1px solid #7287a5;border-radius:5px;padding:8px 12px;min-height:38px;cursor:pointer}button.primary{color:#092020;background:#7ce0d0;border-color:#c0f6ec}button:disabled{opacity:.55;cursor:default}#hint{color:var(--muted);margin:8px 0 0;font-size:13px}.push{flex:1}@media(max-width:600px){main{padding:11px}header .badge{display:none}footer{gap:5px}button{padding:7px}}
+</style>
+<link rel="stylesheet" href="../embed.css">
+<main><header><div><small>Vi stenger om seks minutter / 02 av 10</small><h1>Måke i sivil</h1></div><div class="badge">ASSET TEST · 2D / LOKAL</div></header>
+<canvas width="1280" height="720" id="board" tabindex="0" aria-label="Måke i sivil. Bruk piltastene for å gå, mellomrom for å sprinte, E og Enter for å gjette."></canvas>
+<footer><button id="start" class="primary" disabled>Start runden</button><button id="sprint" disabled>Sprint</button><button id="mark" aria-pressed="true">Egen markør: på</button><span class="push"></span><button id="sound" aria-pressed="false">Lyd: av</button><button id="music" aria-pressed="false">Musikk: av</button></footer><p id="hint" role="status" aria-live="polite">Laster testscenen …</p></main>
+
+<script src="../packed-loader.js" data-scripts='["../bridge.js","preview.js"]'></script></body></html>

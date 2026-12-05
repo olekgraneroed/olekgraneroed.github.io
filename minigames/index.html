@@ -1,0 +1,63 @@
+<!doctype html><html lang="nb"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171122"><title>Vi stenger om seks minutter</title>
+<meta name="description" content="Ti norske minispill fra et kjøpesenter som straks stenger. Spill hele serien eller lag ditt eget game.">
+<link rel="icon" href="favicon.svg"><link rel="stylesheet" href="style.css"><script type="module" src="app.js"></script></head>
+<body>
+<main id="app">
+<header class="top"><a id="brand" href="#" aria-label="Hovedmeny"><span class="logo-mark">06</span><span>STENGETID</span></a><span id="context">SENTERET ER ÅPENT</span><div class="utilities"><button id="audio" aria-pressed="false" aria-label="Lyd av" title="Lyd av">♪ <span>Lyd av</span></button><button id="fullscreen" aria-pressed="false" title="Fullskjerm">⛶ <span>Fullskjerm</span></button></div></header>
+<section id="home" class="screen">
+ <div class="hero">
+  <div class="hero-riders" aria-hidden="true"><img src="art/hero-gold.webp" alt=""><img src="art/hero-teal.webp" alt=""><img src="art/hero-violet.webp" alt=""></div>
+  <div class="hero-inner">
+   <p class="badge"><span class="light"></span> BLI MED PÅ SISTE RUNDE</p>
+   <h1>Vi stenger om<br><em>seks minutter.</em></h1>
+   <p>Velt hermetikk, lur folk i heisen og brems handlevogna før det er for sent.</p>
+   <div class="stack"><button class="primary" id="all">Spill alle 10 <span>→</span></button><button class="secondary" id="custom">Sett sammen eget game</button><button class="ghost" id="lanJoin" hidden>Vennekode</button></div>
+   <p class="micro">Tastatur og berøring · Spill alene eller bytt på lokalt</p>
+  </div>
+ </div>
+ <div class="content"><div class="shelf-title"><div><p class="kicker">Velg en snarvei</p><h2>Rett inn i et spill</h2></div><button id="records" class="ghost">Mine rekorder</button></div><div class="catalog" id="catalog"></div></div>
+</section>
+<section id="builder" class="screen" hidden>
+ <div class="content builder-wrap">
+  <div class="heading"><p class="kicker">Spilleliste / din rekkefølge</p><h1>Eget game</h1><p>Legg til spillene i rekkefølgen du vil ha dem. Samme spill kan dukke opp så mange ganger du vil, opptil 30 runder.</p></div>
+  <div class="build-grid">
+   <div><h2>Legg til spill</h2><div class="catalog small-cards" id="options"></div></div>
+   <div class="queue-panel"><div class="shelf-title"><h2>Spillelista <span id="count"></span></h2><button id="clear" class="ghost">Tøm</button></div>
+    <ul id="queue"></ul><p id="empty">Lista er tom. Velg et spill for å legge til første runde.</p>
+    <div class="stack compact"><button id="fill" class="ghost">Legg til alle</button><button id="shuffle" class="ghost">Stokk rekkefølgen</button></div>
+    <label class="field">Spillere på samme enhet<select id="players"><option value="1">1 · Solo</option><option value="2">2 spillere</option><option value="3">3 spillere</option><option value="4">4 spillere</option></select></label>
+    <div id="names"></div><button id="play" class="primary full">Start game <span>→</span></button><button id="lanCreate" class="secondary full" hidden>Start rom på nettverket</button>
+   </div>
+  </div>
+ </div>
+</section>
+<section id="session" class="screen" hidden>
+ <div class="roundbar">
+  <button id="exit" title="Avslutt gamet" aria-label="Avslutt gamet">←</button><span id="roundLabel"></span><span id="gameLabel"></span><span id="sessionScore"></span>
+ </div>
+ <div id="progress" aria-hidden="true"></div>
+ <div id="arena" class="arena">
+  <div id="frameHost"></div>
+  <div id="interstitial" class="overlay" data-art="01">
+   <div class="glass">
+    <p class="kicker" id="interKicker"></p><h1 id="interTitle"></h1><p id="interText"></p>
+    <div id="interKeys"></div>
+    <div class="stack"><button id="advance" class="primary">Start runden <span>→</span></button><button id="skip" class="ghost">Hopp over</button></div>
+   </div>
+  </div>
+  <div id="resultDock" class="dock" hidden>
+    <div class="dock-copy"><p class="kicker" id="resultKicker"></p><h2 id="resultMain"></h2><p id="resultExtra"></p></div>
+    <button id="next" class="primary"></button>
+  </div>
+  <div id="frameError" class="error" hidden><strong>Spillet lastet ikke.</strong><span id="errorText"></span><div class="stack"><button id="retry" class="primary">Last på nytt</button><button id="errorSkip" class="ghost">Hopp over runden</button></div></div>
+ </div>
+</section>
+<section id="lanLobby" class="screen" hidden><div class="content"><p class="kicker">Venterom · lokalt nettverk</p><h1>Spill på hver deres skjerm</h1><p>Åpne adressen til spillserveren på samme nettverk, velg Vennekode og skriv inn koden.</p><div id="roomCode" class="room-code"></div><div id="roomMembers"></div><p id="lobbyStatus"></p><div class="stack"><button id="lanStart" class="primary">Start for alle →</button><button id="lanLeave" class="ghost">Forlat rommet</button></div></div></section>
+<section id="end" class="screen" hidden><div class="content ending"><p class="kicker">Senteret er stengt</p><h1 id="endTitle">Takk for handelen!</h1><p id="endSummary"></p><div id="ladder"></div><div class="stack"><button id="again" class="primary">Spill samme game <span>↻</span></button><button id="edit" class="secondary">Endre spillelista</button><button id="homeButton" class="ghost">Til forsiden</button></div><h2>Runde for runde</h2><div id="recap"></div></div></section>
+<dialog id="recordsDialog"><form method="dialog"><div class="shelf-title"><h2>Mine rekorder</h2><button class="ghost" aria-label="Lukk rekorder">Lukk</button></div></form><div id="recordList"></div></dialog>
+<dialog id="exitDialog"><form method="dialog"><p class="kicker">Tilbake til forsiden</p><h2>Avslutte gamet?</h2><p>Lokale rekorder beholdes. Du mister plasseringen i denne spillelista.</p><div class="stack"><button class="secondary" value="stay" autofocus>Fortsett gamet</button><button class="ghost" value="exit">Avslutt</button></div></form></dialog>
+<dialog id="lanDialog"><h2 id="lanDialogTitle">Vennekode</h2><label>Ditt navn<input id="lanName" maxlength="22" autocomplete="nickname"></label><label id="lanCodeLabel">Romkode<input id="lanCode" maxlength="5" autocapitalize="characters" autocomplete="off"></label><p id="lanStatus" role="status"></p><div class="stack"><button id="lanSubmit" class="primary">Bli med</button><button id="lanCancel" class="ghost">Avbryt</button></div></dialog>
+<div id="toast" aria-live="polite" hidden></div>
+</main></body></html>

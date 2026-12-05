@@ -1,0 +1,21 @@
+<!doctype html><html lang="nb"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#102723"><title>Kvelde: Lågen tok melet</title><meta name="description" content="Redd bygdefesten i et 2D-elveeventyr inspirert av Kvelde og Lågendalen."><link rel="stylesheet" href="style.css"></head>
+<body><div id="app">
+<header class="top"><button class="brand" id="home" aria-label="Til forsiden">3282 <span>KVELDE</span></button><div class="tools"><button id="sound" aria-pressed="true">♪ <span>Lyd på</span></button><button id="full">⛶ <span>Fullskjerm</span></button></div></header>
+<main>
+<section id="menu" class="hero">
+<div class="hero-inner"><div class="edition"><i></i> ET ELVEEVENTYR FRA LÅGENDALEN</div>
+<h1>Lågen tok<br><em>melet.</em></h1><p class="intro">Ferjebudet har mista melet til bygdefesten. Hopp i ei robåt, følg laksen og redd 12 sekker før bollene skulle vært i ovnen.</p>
+<div class="actions"><button id="start" class="primary">Ro ut <span>→</span></button><button id="daily">Dagens elv</button><button id="storyBtn">Les om Kvelde</button></div>
+<p class="how">Styr med ↑ / ↓ eller dra i elva. Laksen gir to sekker og et øyeblikk med beskyttelse.</p><p id="bestLabel" class="record"></p></div>
+<div class="route"><span>01 HÅRA</span><b>›</b><span>02 NES</span><b>›</b><span>03 HOLMFOSS</span></div></section>
+<section id="game" hidden aria-label="Spillbrett">
+<div class="hud"><div class="hud-leg"><span id="no">01 / 03</span><strong id="leg">Håra ferjeleie</strong></div><div><span>LAST</span><strong id="cargo">0</strong></div><div><span>LEVERT</span><strong id="delivered">0 / 12</strong></div><div><span>POENG</span><strong id="score">0</strong></div></div>
+<div class="progress"><div id="progress"></div></div>
+<div class="river"><canvas id="board" width="1120" height="630" tabindex="0" aria-label="Elva. Bruk opp og ned for å styre, mellomrom for å ta et ekstra åretak."></canvas>
+<div id="overlay" class="overlay" hidden><div class="inter"><div id="interTag" class="edition"></div><h2 id="interTitle"></h2><p id="summary"></p><article class="fact"><b>FRA BYGDEBOKA</b><p id="interFact"></p><a id="interSource" target="_blank" rel="noopener noreferrer">Kilde ↗</a></article><div class="actions"><button id="next" class="primary"></button><button id="interHome">Til forsiden</button></div></div></div>
+</div>
+<div class="controls"><div class="steer"><button id="up" aria-label="Styr opp">▲</button><button id="down" aria-label="Styr ned">▼</button></div><div class="guide"><div>Ekstra åretak <kbd>Mellomrom</kbd></div><div class="meter" role="progressbar" aria-label="Kraft i årene" aria-valuemin="0" aria-valuemax="100" id="meter"><i id="charge"></i></div></div><div class="end-controls"><button id="pause" aria-label="Pause eller fortsett">Pause</button><button id="burst" class="primary" aria-label="Ta ekstra åretak">Åretak <span>↯</span></button></div></div>
+<p class="help">↑ / ↓, W / S eller dra i elva · Åretak hjelper deg å skifte kurs · P pauser</p>
+</section>
+<section id="story" hidden class="story"><p class="edition">BYGDEBOKA · 3282</p><h1>Det ekte Kvelde</h1><p class="intro">Elva, mølla og stedene er ekte. Det kaotiske melbudet og fisk med redningsinstinkt er oppdiktet.</p><p><a id="readLong" href="bygdehistorie.html">Les hele bakgrunnsnotatet med kilder ↗</a></p><div id="facts" class="facts"></div><p><button id="back" class="primary">Til forsiden</button></p></section>
+</main></div><script src="facts.js"></script><script src="engine.js"></script><script src="game.js"></script></body></html>

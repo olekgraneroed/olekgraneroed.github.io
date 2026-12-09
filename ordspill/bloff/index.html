@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bløff-ordboka – lur vennene dine</title>
+<meta name="description" content="Dikt opp forklaringer på sjeldne norske ord og lur vennene dine. Gjett hvilken forklaring som er den ekte. Spill online.">
+<link rel="stylesheet" href="../felles.css">
+<style>
+#game{flex-direction:column;overflow-y:auto}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 16px;flex:none;border-bottom:1px solid var(--line)}
+.topbar .rnd{font-size:.85rem;color:var(--muted)}
+.topbar .timer{font-size:1.1rem}
+.plrow{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;padding:10px 16px 0;flex:none}
+.pchip{display:flex;align-items:center;gap:5px;font-size:.8rem;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--panel)}
+.pchip b{font-variant-numeric:tabular-nums}
+.pchip.ok{border-color:var(--correct);background:rgba(58,157,93,.15)}
+.body{width:100%;max-width:620px;margin:0 auto;padding:14px 16px 24px;display:flex;flex-direction:column;gap:14px}
+.wordcard{text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 16px}
+.wordcard .lbl{font-size:.82rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.wordcard .word{font-size:2.3rem;font-weight:900;letter-spacing:.04em;margin:4px 0 0;word-break:break-word;font-family:Georgia,"Times New Roman",serif}
+textarea.txt{min-height:96px;resize:vertical;line-height:1.4}
+.hint{font-size:.85rem;color:var(--muted);line-height:1.4}
+.opts{display:flex;flex-direction:column;gap:8px}
+.opt{text-align:left;border:2px solid var(--line);background:var(--panel);border-radius:12px;padding:12px 14px;font-size:1rem;line-height:1.4;display:flex;gap:10px;align-items:flex-start}
+.opt .no{font-weight:800;color:var(--muted);min-width:20px}
+.opt.mine{opacity:.55;cursor:default}
+.opt.mine .tag{font-size:.75rem;font-weight:700;color:var(--muted);margin-left:auto;white-space:nowrap}
+.opt.on{border-color:var(--accent);background:var(--word)}
+.res{border:2px solid var(--line);background:var(--panel);border-radius:12px;padding:12px 14px}
+.res.real{border-color:var(--correct);background:rgba(58,157,93,.12)}
+.res .tx{line-height:1.4;margin-bottom:6px}
+.res .who{font-size:.85rem;font-weight:700}
+.res.real .who{color:var(--correct)}
+.res .voters{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;font-size:.8rem;color:var(--muted);align-items:center}
+.res .voters span.v{border:1px solid var(--line);border-radius:999px;padding:1px 8px;background:var(--bg);color:var(--text)}
+.gain{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.gain span{font-size:.85rem;padding:3px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line)}
+.gain b{color:var(--correct)}
+.wait{text-align:center;color:var(--muted);font-size:.92rem}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="hdr-left"><a class="iconbtn" id="hubBtn" href="../">‹ Ordspill</a><button class="iconbtn" id="homeBtn" hidden>‹ Meny</button></div>
+    <h1>BLØFF<span>BOKA</span></h1>
+    <div class="hdr-right"><button class="iconbtn" id="helpBtn" title="Hvordan spille">?</button></div>
+  </header>
+
+  <section class="screen menu on" id="menu">
+    <div class="card">
+      <h2>Slik spiller dere</h2>
+      <p>Alle får det samme sjeldne, men ekte norske ordet og dikter opp en troverdig forklaring. Så blandes bløffene med den ekte forklaringen, og alle stemmer på den de tror er riktig.</p>
+      <p style="margin:0">Du får <b>2 poeng</b> for å finne den ekte og <b>1 poeng</b> for hver som går på bløffen din.</p>
+    </div>
+    <div class="card">
+      <h2>Innstillinger</h2>
+      <div class="row"><label>Antall ord</label><div class="seg" data-key="rounds"><button data-v="5">5</button><button data-v="8">8</button><button data-v="12">12</button></div></div>
+      <div class="row"><label>Tid til å skrive</label><div class="seg" data-key="time"><button data-v="60">60 s</button><button data-v="90">90 s</button><button data-v="150">150 s</button></div></div>
+    </div>
+    <div class="card">
+      <h2>Spill online</h2>
+      <p>Lag et rom og del koden. Best med 3–8 spillere, gjerne på video eller rundt samme bord med hver sin telefon.</p>
+      <input class="txt" id="netName" placeholder="Ditt navn" maxlength="16" style="margin-bottom:8px">
+      <div class="btns" style="margin-bottom:8px"><button class="btn" id="hostBtn">Lag rom</button></div>
+      <div class="linkbox" style="margin-top:0"><input class="txt" id="joinCode" placeholder="Romkode" maxlength="5" style="text-transform:uppercase"><button class="btn sec" id="joinBtn">Bli med</button></div>
+    </div>
+  </section>
+
+  <section class="screen lobby" id="lobby">
+    <div class="card" style="text-align:center">
+      <p style="margin-bottom:4px">Romkode</p>
+      <div class="code" id="roomCode">-----</div>
+      <div class="linkbox"><input class="txt" id="roomLink" readonly><button class="btn sec" id="roomCopy">Kopier</button></div>
+    </div>
+    <div class="card"><h2>Spillere</h2><ul class="players" id="lobbyPlayers"></ul></div>
+    <div class="card"><p id="lobbyInfo"></p><div class="btns"><button class="btn green" id="lobbyStart" hidden>Start spillet</button></div></div>
+  </section>
+
+  <section class="screen" id="game">
+    <div class="topbar"><div class="rnd" id="rnd"></div><div class="small" id="phaseTxt"></div><div class="timer" id="timer"></div></div>
+    <div class="plrow" id="plrow"></div>
+    <div class="body" id="body"></div>
+  </section>
+</div>
+
+<div class="toasts" id="toasts"></div>
+<div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
+
+<script src="../felles.js"></script>
+<script src="ord.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+<script>
+const settings = Object.assign({rounds:8, time:90}, store.get('bloff-settings', {}));
+const save = () => store.set('bloff-settings', settings);
+const VOTE_MS = 60000, MAXLEN = 160;
+/* Alle forklaringer får samme form, så den ekte ikke skiller seg ut */
+const tidy = s => { s = String(s || '').replace(/\s+/g, ' ').trim().replace(/[.!]+$/, '').slice(0, MAXLEN); return s ? s[0].toUpperCase() + s.slice(1) : ''; };
+const same = (a, b) => a.toLowerCase().replace(/[^a-zæøå0-9]/g, '') === b.toLowerCase().replace(/[^a-zæøå0-9]/g, '');
+
+/* ---------- Verten ---------- */
+const H = {active:false};
+function hostStartGame(){
+  Object.assign(H, {active:true, cfg:{rounds:settings.rounds, time:settings.time}, round:0, scores:{}, used:new Set(), best:null});
+  Net.list().forEach(p => H.scores[p.id] = 0);
+  nextWord();
+}
+function nextWord(skipping){
+  if(!skipping) H.round++;
+  if(H.round > H.cfg.rounds) return hostEnd();
+  let e, n = 0;
+  do { e = pick(BLOFFORD); } while(H.used.has(e[0]) && n++ < 200);
+  H.used.add(e[0]);
+  Object.assign(H, {phase:'write', word:e[0], real:tidy(e[1]), defs:{}, votes:{}, options:[], results:null, gained:{}, deadline:Date.now() + H.cfg.time * 1000});
+  publish();
+}
+function startVote(){
+  const defs = Object.entries(H.defs).filter(([id, t]) => t && Net.players[id]);
+  // like forklaringer slås sammen; skriver noen den ekte, teller den som den ekte
+  const opts = [{k:'real', text:H.real, by:[]}];
+  for(const [id, t] of defs){
+    if(same(t, H.real)){ opts[0].by.push(id); continue; }
+    const o = opts.find(x => same(x.text, t));
+    if(o) o.by.push(id); else opts.push({k:'o' + opts.length, text:t, by:[id]});
+  }
+  H.options = shuffle(opts).map((o, i) => ({...o, n:i + 1}));
+  H.phase = 'vote'; H.deadline = Date.now() + VOTE_MS;
+  publish();
+}
+function finishVote(){
+  H.gained = {};
+  const add = (id, p) => { if(!Net.players[id] && !(id in H.scores)) return; H.scores[id] = (H.scores[id] || 0) + p; H.gained[id] = (H.gained[id] || 0) + p; };
+  const voters = {};
+  for(const [id, k] of Object.entries(H.votes)) (voters[k] || (voters[k] = [])).push(id);
+  for(const o of H.options){
+    const vs = voters[o.k] || [];
+    if(o.k === 'real') vs.forEach(id => add(id, 2));
+    else {
+      o.by.forEach(id => add(id, vs.filter(v => !o.by.includes(v)).length));
+      if(vs.length && (!H.best || vs.length > H.best.votes)) H.best = {text:o.text, word:H.word, by:o.by, votes:vs.length};
+    }
+  }
+  // de som skrev den ekte forklaringen, får 2 poeng
+  (H.options.find(o => o.k === 'real') || {by:[]}).by.forEach(id => add(id, 2));
+  H.results = H.options.map(o => ({text:o.text, real:o.k === 'real', by:o.by, voters:voters[o.k] || []}))
+    .sort((a, b) => (b.real - a.real) || (b.voters.length - a.voters.length));
+  H.phase = 'reveal'; H.deadline = 0;
+  publish();
+}
+function hostEnd(){
+  H.active = false; H.phase = 'end';
+  Net.broadcast({t:'end', scores:H.scores, best:H.best, names:Object.fromEntries(Net.list().map(p => [p.id, {name:p.name, color:p.color}]))});
+}
+function publish(){
+  const st = {t:'st', phase:H.phase, round:H.round, rounds:H.cfg.rounds, word:H.word, rem:H.deadline ? H.deadline - Date.now() : 0,
+              scores:H.scores, done:H.phase === 'write' ? Object.keys(H.defs) : Object.keys(H.votes)};
+  if(H.phase === 'vote') st.options = H.options.map(o => ({k:o.k, n:o.n, text:o.text}));
+  if(H.phase === 'reveal'){ st.results = H.results; st.gained = H.gained; st.real = H.real; }
+  // hver spiller får vite hvilke valg som er deres egne
+  Net.list().forEach(p => Net.sendTo(p.id, {...st, mine:H.phase === 'vote' ? H.options.filter(o => o.by.includes(p.id)).map(o => o.k) : [], myDef:H.defs[p.id] || '', myVote:H.votes[p.id] || ''}));
+}
+const everyone = () => Net.list().map(p => p.id);
+setInterval(() => {
+  if(!H.active || !Net.host || !H.deadline || Date.now() < H.deadline) return;
+  if(H.phase === 'write') startVote();
+  else if(H.phase === 'vote') finishVote();
+}, 300);
+Net.handlers.hostMsg = (from, m) => {
+  if(!H.active) return;
+  if(m.t === 'def' && H.phase === 'write'){
+    H.defs[from] = tidy(m.text);
+    if(everyone().every(id => H.defs[id])) startVote(); else publish();
+  } else if(m.t === 'vote' && H.phase === 'vote'){
+    const o = H.options.find(x => x.k === m.k);
+    if(!o || o.by.includes(from)) return;
+    H.votes[from] = m.k;
+    const canVote = everyone().filter(id => H.options.some(x => !x.by.includes(id)));
+    if(canVote.every(id => H.votes[id])) finishVote(); else publish();
+  } else if(m.t === 'known' && H.phase === 'write'){
+    Net.broadcast({t:'note', s:`${Net.players[from].name} kjente ordet «${H.word}» – her kommer et nytt!`});
+    nextWord(true);
+  } else if(m.t === 'next' && from === Net.myId && H.phase === 'reveal') nextWord();
+};
+Net.handlers.join = id => { if(H.active){ H.scores[id] = H.scores[id] || 0; publish(); } };
+Net.handlers.leave = id => {
+  if(!H.active) return;
+  if(H.phase === 'write' && everyone().length && everyone().every(i => H.defs[i])) startVote();
+  else if(H.phase === 'vote'){ const cv = everyone().filter(i => H.options.some(x => !x.by.includes(i))); if(cv.length && cv.every(i => H.votes[i])) finishVote(); }
+};
+
+/* ---------- Hos alle spillere ---------- */
+let G = null, editing = false;
+Net.handlers.msg = m => {
+  if(m.t === 'st'){
+    const prev = G;
+    G = {...m, deadline:m.rem ? Date.now() + m.rem : 0};
+    if(!$('#game').classList.contains('on')){ closeModal(); showScreen('game'); }
+    if(prev && prev.phase === 'end') closeModal();
+    if(!prev || prev.phase !== G.phase || prev.word !== G.word){ editing = false; render(); }
+    else renderLight();
+  } else if(m.t === 'note') toast(m.s);
+  else if(m.t === 'end') showEnd(m);
+};
+Net.handlers.players = () => {
+  if($('#lobby').classList.contains('on')) Net.renderLobby();
+  else if(!G && Net.online && !$('#game').classList.contains('on')) Net.showLobby();
+  if(G) renderPlayers();
+};
+const nameOf = id => (Net.players[id] || {name:'(borte)'}).name;
+const colorOf = id => (Net.players[id] || {color:'#888'}).color;
+function renderPlayers(){
+  const list = Net.list().sort((a, b) => (G.scores[b.id] || 0) - (G.scores[a.id] || 0));
+  const showDone = G.phase === 'write' || G.phase === 'vote';
+  $('#plrow').innerHTML = list.map(p => `<span class="pchip${showDone && G.done.includes(p.id) ? ' ok' : ''}"><span class="dot" style="background:${p.color};margin:0"></span>${esc(p.name)}${p.id === Net.myId ? ' (deg)' : ''} <b>${G.scores[p.id] || 0}</b>${showDone && G.done.includes(p.id) ? ' ✓' : ''}</span>`).join('');
+}
+function renderLight(){
+  renderPlayers();
+  const w = $('#waitTxt');
+  if(w && G.phase === 'write') w.textContent = `${G.done.length} av ${Net.list().length} har skrevet en forklaring …`;
+  if(w && G.phase === 'vote') w.textContent = `${G.done.length} har stemt …`;
+}
+const wordCard = (lbl) => `<div class="wordcard"><div class="lbl">${lbl}</div><div class="word">${esc(G.word)}</div></div>`;
+function render(){
+  $('#rnd').textContent = G.phase === 'end' ? '' : `Ord ${G.round} av ${G.rounds}`;
+  $('#phaseTxt').textContent = {write:'Skriv en bløff', vote:'Stem', reveal:'Fasit'}[G.phase] || '';
+  renderPlayers();
+  const b = $('#body');
+  if(G.phase === 'write'){
+    if(G.myDef && !editing){
+      b.innerHTML = `${wordCard('Ordet er')}
+        <div class="card"><p style="margin-bottom:6px">Din bløff:</p><p style="color:var(--text);font-size:1.02rem;margin:0 0 10px">«${esc(G.myDef)}»</p><button class="btn sec small" id="editBtn">Endre</button></div>
+        <p class="wait" id="waitTxt"></p>`;
+      $('#editBtn').onclick = () => { editing = true; render(); };
+    } else {
+      b.innerHTML = `${wordCard('Hva betyr')}
+        <textarea class="txt" id="defIn" maxlength="${MAXLEN}" placeholder="Skriv en forklaring som høres ekte ut …"></textarea>
+        <div class="btns"><button class="btn green" id="defBtn">Send forklaringen</button></div>
+        <p class="hint">Tips: Skriv kort og nøkternt, som i en ordbok. Det ekte svaret er ofte rarere enn du tror!</p>
+        <p class="wait" id="waitTxt"></p>
+        <div style="text-align:center"><button class="btn sec small" id="knownBtn">Jeg kjenner dette ordet – gi oss et nytt</button></div>`;
+      const ta = $('#defIn'); ta.value = G.myDef || '';
+      setTimeout(() => ta.focus(), 50);
+      $('#defBtn').onclick = () => {
+        const t = tidy(ta.value);
+        if(t.length < 3) return toast('Skriv en forklaring først');
+        if(same(t, G.word)) return toast('Ikke bare gjenta ordet 😄');
+        editing = false; G.myDef = t; Net.act({t:'def', text:t}); render();
+      };
+      ta.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); $('#defBtn').click(); } });
+      $('#knownBtn').onclick = () => { if(confirm('Kjenner du ordet? Da hopper vi over det for alle.')) Net.act({t:'known'}); };
+    }
+  } else if(G.phase === 'vote'){
+    const mine = new Set(G.mine || []);
+    b.innerHTML = `${wordCard('Hva betyr egentlig')}
+      <div class="opts">${G.options.map(o => `<button class="opt${mine.has(o.k) ? ' mine' : ''}${G.myVote === o.k ? ' on' : ''}" data-k="${o.k}" ${mine.has(o.k) ? 'disabled' : ''}>
+        <span class="no">${o.n}</span><span>${esc(o.text)}</span>${mine.has(o.k) ? '<span class="tag">din</span>' : ''}</button>`).join('')}</div>
+      <p class="wait" id="waitTxt"></p>`;
+    $$('.opt:not(.mine)').forEach(x => x.onclick = () => { G.myVote = x.dataset.k; $$('.opt').forEach(y => y.classList.toggle('on', y === x)); Net.act({t:'vote', k:x.dataset.k}); });
+  } else if(G.phase === 'reveal'){
+    const gain = Object.entries(G.gained || {}).filter(([, p]) => p > 0).sort((a, c) => c[1] - a[1]);
+    b.innerHTML = `${wordCard('Fasit for')}
+      ${G.results.map(r => `<div class="res${r.real ? ' real' : ''}">
+        <div class="tx">${esc(r.text)}</div>
+        <div class="who">${r.real ? '✅ Den ekte forklaringen' + (r.by.length ? ` (også skrevet av ${r.by.map(id => esc(nameOf(id))).join(', ')}!)` : '') : '🎭 Bløff av ' + r.by.map(id => `<span style="color:${colorOf(id)}">${esc(nameOf(id))}</span>`).join(' og ')}</div>
+        <div class="voters">${r.voters.length ? (r.real ? 'Fant den: ' : 'Gikk på den: ') + r.voters.map(id => `<span class="v">${esc(nameOf(id))}</span>`).join('') : (r.real ? 'Ingen fant den ekte!' : 'Ingen gikk på denne')}</div>
+      </div>`).join('')}
+      <div class="gain">${gain.map(([id, p]) => `<span>${esc(nameOf(id))} <b>+${p}</b></span>`).join('') || '<span>Ingen poeng denne gangen</span>'}</div>
+      <div class="btns">${Net.host ? `<button class="btn green" id="nextBtn">${G.round >= G.rounds ? 'Se resultatet' : 'Neste ord'}</button>` : '<p class="wait" style="flex:1">Venter på at verten går videre …</p>'}</div>`;
+    if(Net.host) $('#nextBtn').onclick = () => Net.act({t:'next'});
+  }
+  renderLight();
+  $('#game').scrollTop = 0;
+}
+setInterval(() => {
+  const t = $('#timer');
+  if(!G || !G.deadline){ t.textContent = ''; return; }
+  const ms = G.deadline - Date.now();
+  t.textContent = '⏱ ' + Math.max(0, Math.ceil(ms / 1000));
+  t.classList.toggle('low', ms < 10000);
+}, 250);
+
+/* ---------- Slutt ---------- */
+function showEnd(m){
+  G = {...(G || {}), phase:'end', deadline:0};
+  $('#phaseTxt').textContent = '';
+  const rows = Object.entries(m.scores).map(([id, s]) => ({id, s, ...(m.names[id] || {name:'(borte)', color:'#888'})})).sort((a, b) => b.s - a.s);
+  const pl = places(rows, r => r.s);
+  const best = m.best ? `<h3>Kveldens beste bløff</h3><p>«${esc(m.best.text)}» om <b>${esc(m.best.word)}</b><br><span class="small">av ${m.best.by.map(id => esc((m.names[id] || {name:'?'}).name)).join(' og ')}, lurte ${m.best.votes} ${m.best.votes === 1 ? 'spiller' : 'spillere'}</span></p>` : '';
+  openModal(`<h2>🏆 ${esc(rows[0] ? rows[0].name : '')} vant!</h2>
+    <table class="rank">${rows.map((r, i) => `<tr><td>${medal(pl[i])}</td><td><span class="dot" style="background:${r.color}"></span>${esc(r.name)}</td><td class="pts">${r.s} p</td></tr>`).join('')}</table>
+    ${best}
+    <div class="btns" style="margin-top:14px">${Net.host ? '<button class="btn green" id="againBtn">Spill igjen</button>' : '<p class="small">Venter på at verten starter på nytt …</p>'}<button class="btn sec" id="menuBtn">Meny</button></div>`, true);
+  if(Net.host) $('#againBtn').onclick = () => { closeModal(); hostStartGame(); };
+  $('#menuBtn').onclick = goMenu;
+}
+
+/* ---------- Meny ---------- */
+function goMenu(){
+  Net.leave(); H.active = false; G = null;
+  closeModal(); history.replaceState(null, '', location.pathname); showScreen('menu');
+}
+$('#homeBtn').onclick = () => { if(Net.online && G && G.phase !== 'end' && !confirm('Forlate spillet?')) return; goMenu(); };
+$('#helpBtn').onclick = showHelp;
+$('#modal').addEventListener('click', e => { if(e.target.id === 'modal' && !$('#modal').dataset.locked) closeModal(); });
+function showHelp(){
+  openModal(`<h2>Bløff-ordboka</h2>
+    <p>Alle får et sjeldent, men <b>ekte</b> norsk ord. Dikt opp en forklaring som høres så troverdig ut at de andre tror den er ekte.</p>
+    <p>Når alle har skrevet, blandes bløffene med den ekte forklaringen. Stem på den du tror er riktig. Du kan ikke stemme på din egen.</p>
+    <p><b>Poeng:</b> 2 for å finne den ekte forklaringen, og 1 for hver spiller som går på bløffen din. Skriver du (nesten ordrett) den ekte forklaringen, får du også 2 poeng.</p>
+    <p class="small">Kjenner du ordet fra før? Trykk på knappen for å få et nytt ord.</p>
+    <div class="btns"><button class="btn" onclick="closeModal()">Skjønner!</button></div>`);
+}
+
+setupSegs(settings, save);
+setupOnline({
+  prefix:'bloff',
+  info:() => `${settings.rounds} ord og ${settings.time} sekunder til å skrive hver bløff. Det fungerer best med minst tre spillere.`,
+  start:() => hostStartGame(),
+  drop:() => { G = null; H.active = false; closeModal(); showScreen('menu'); }
+});
+if(!store.get('bloff-seen-help', false)){ store.set('bloff-seen-help', true); showHelp(); }
+</script>
+</body>
+</html>

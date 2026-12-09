@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tegn og gjett – tegn det hemmelige ordet</title>
+<meta name="description" content="Én tegner et hemmelig ord, de andre gjetter i chatten. Norsk tegne- og gjettespill online med venner.">
+<link rel="stylesheet" href="../felles.css">
+<style>
+.app{max-width:1100px}
+#game{flex-direction:column}
+.topbar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:8px 14px;flex:none;border-bottom:1px solid var(--line)}
+.topbar .rnd{font-size:.85rem;color:var(--muted);white-space:nowrap}
+.topbar .timer{justify-self:end;font-size:1.15rem}
+.mask{font-size:1.35rem;font-weight:800;letter-spacing:.28em;text-transform:uppercase;text-align:center;font-family:ui-monospace,monospace;white-space:nowrap}
+.mask small{font-size:.7rem;letter-spacing:0;color:var(--muted);font-weight:600;font-family:system-ui;margin-left:4px}
+.mask.mine{color:var(--correct);letter-spacing:.12em;font-family:system-ui}
+.main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;padding:8px 10px}
+.left{display:flex;flex-direction:column;gap:6px;flex:none;align-items:center}
+.cwrap{position:relative;width:100%;display:flex;justify-content:center}
+canvas{background:#fff;border-radius:12px;border:1px solid var(--line);touch-action:none;display:block;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+canvas.can{cursor:crosshair}
+.over{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.over .msg{background:rgba(20,20,24,.82);color:#fff;border-radius:14px;padding:14px 20px;text-align:center;max-width:85%;pointer-events:auto}
+.over .msg b.w{display:block;font-size:1.8rem;letter-spacing:.08em;text-transform:uppercase;margin:4px 0 8px}
+.over .msg table{margin:0 auto;font-size:.9rem;border-collapse:collapse}
+.over .msg td{padding:2px 8px}
+.over .msg td:last-child{text-align:right;color:#7ee2a0;font-weight:700}
+.tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center}
+.tools[hidden]{display:none}
+.sw{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);padding:0}
+.sw.on{outline:3px solid var(--accent);outline-offset:1px}
+.sz{width:34px;height:34px;border-radius:8px;border:1px solid var(--line);background:var(--panel);display:flex;align-items:center;justify-content:center;padding:0}
+.sz.on{border-color:var(--accent);background:var(--word)}
+.sz i{display:block;border-radius:50%;background:var(--text)}
+.tb{height:34px;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:0 10px;font-size:.9rem}
+.tb.on{border-color:var(--accent);background:var(--word)}
+.right{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.plrow{display:flex;gap:5px;flex-wrap:wrap;flex:none}
+.pchip{display:flex;align-items:center;gap:5px;font-size:.8rem;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--panel)}
+.pchip b{font-variant-numeric:tabular-nums}
+.pchip.ok{border-color:var(--correct);background:rgba(58,157,93,.15)}
+.pchip.dr{border-color:var(--accent)}
+.chat{flex:1;min-height:70px;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-size:.92rem}
+.chat div{padding:2px 0;line-height:1.35;word-wrap:break-word}
+.chat .sys{color:var(--muted);font-style:italic}
+.chat .good{color:var(--correct);font-weight:700}
+.chat .close{color:var(--present);font-weight:600}
+.chat .secret{opacity:.7}
+.chat .secret::before{content:"🤫 "}
+.chat .n{font-weight:700}
+.inrow{display:flex;gap:6px;flex:none;padding-bottom:env(safe-area-inset-bottom)}
+.inrow input{flex:1;min-width:0}
+.choices{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.choices .btn{font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em}
+.choices .lvl{font-size:.7rem;opacity:.8;text-transform:none;letter-spacing:0;margin-left:6px}
+@media (min-width:860px){
+  .main{flex-direction:row;padding:12px}
+  .left{flex:1;min-width:0;min-height:0}
+  .cwrap{flex:1;min-height:0;align-items:center}
+  .right{flex:none;width:320px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="hdr-left"><a class="iconbtn" id="hubBtn" href="../">‹ Ordspill</a><button class="iconbtn" id="homeBtn" hidden>‹ Meny</button></div>
+    <h1>TEGN<span>&amp;GJETT</span></h1>
+    <div class="hdr-right"><button class="iconbtn" id="helpBtn" title="Hvordan spille">?</button></div>
+  </header>
+
+  <section class="screen menu on" id="menu">
+    <div class="card">
+      <h2>Innstillinger</h2>
+      <div class="row"><label>Runder</label><div class="seg" data-key="rounds"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="5">5</button></div></div>
+      <div class="row"><label>Tid til å tegne</label><div class="seg" data-key="time"><button data-v="60">60 s</button><button data-v="80">80 s</button><button data-v="120">120 s</button></div></div>
+      <div class="row"><label>Ordene</label><div class="seg" data-key="level"><button data-v="lett">Lette</button><button data-v="blandet">Blandet</button><button data-v="vanskelig">Vanskelige</button></div></div>
+      <p class="small" style="margin:6px 0 0">I hver runde tegner alle én gang. Tegneren velger mellom tre ord.</p>
+    </div>
+    <div class="card">
+      <h2>Spill online</h2>
+      <p>Lag et rom og del koden. Passer best for 3–8 spillere, gjerne på en videosamtale eller i samme rom med hver sin telefon.</p>
+      <input class="txt" id="netName" placeholder="Ditt navn" maxlength="16" style="margin-bottom:8px">
+      <div class="btns" style="margin-bottom:8px"><button class="btn" id="hostBtn">Lag rom</button></div>
+      <div class="linkbox" style="margin-top:0"><input class="txt" id="joinCode" placeholder="Romkode" maxlength="5" style="text-transform:uppercase"><button class="btn sec" id="joinBtn">Bli med</button></div>
+    </div>
+    <div class="card">
+      <h2>Øv alene</h2>
+      <p>Få et tilfeldig ord og tegn i fred. Fint for å teste verktøyene.</p>
+      <div class="btns"><button class="btn green" id="soloBtn">Tegn et ord</button></div>
+    </div>
+  </section>
+
+  <section class="screen lobby" id="lobby">
+    <div class="card" style="text-align:center">
+      <p style="margin-bottom:4px">Romkode</p>
+      <div class="code" id="roomCode">-----</div>
+      <div class="linkbox"><input class="txt" id="roomLink" readonly><button class="btn sec" id="roomCopy">Kopier</button></div>
+    </div>
+    <div class="card"><h2>Spillere</h2><ul class="players" id="lobbyPlayers"></ul></div>
+    <div class="card"><p id="lobbyInfo"></p><div class="btns"><button class="btn green" id="lobbyStart" hidden>Start spillet</button></div></div>
+  </section>
+
+  <section class="screen" id="game">
+    <div class="topbar"><div class="rnd" id="rnd"></div><div class="mask" id="mask"></div><div class="timer" id="timer"></div></div>
+    <div class="main">
+      <div class="left">
+        <div class="cwrap" id="cwrap"><canvas id="cv"></canvas><div class="over" id="over"></div></div>
+        <div class="tools" id="tools" hidden></div>
+      </div>
+      <div class="right">
+        <div class="plrow" id="plrow"></div>
+        <div class="chat" id="chat"></div>
+        <form class="inrow" id="form" autocomplete="off">
+          <input class="txt" id="guessIn" maxlength="40" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="Skriv gjetningen din …">
+          <button class="btn" id="sendBtn">Send</button>
+        </form>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="toasts" id="toasts"></div>
+<div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
+
+<script src="../felles.js"></script>
+<script src="ord.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+<script>
+const settings = Object.assign({rounds:3, time:80, level:'blandet'}, store.get('tegnegjett-settings', {}));
+const save = () => store.set('tegnegjett-settings', settings);
+const W = 1000, HGT = 750; // tegnekoordinater, uavhengig av skjermstørrelse
+const COLS = ['#1d1d1f', '#8a8a90', '#ffffff', '#e03131', '#f76707', '#fcc419', '#2f9e44', '#1c7ed6', '#7048e8', '#e64980', '#8b5a2b', '#f1c27d'];
+const SIZES = [5, 12, 26, 48];
+const CHOOSE_MS = 15000, REVEAL_MS = 5500;
+
+const LISTS = {};
+for(const k in TEGNEORD) LISTS[k] = [...new Set(TEGNEORD[k].trim().split(/\s+/))];
+const norm = s => String(s).toLowerCase().replace(/[^a-zæøåéü]/g, '');
+function lev(a, b){
+  const d = Array.from({length:a.length + 1}, (_, i) => [i]);
+  for(let j = 1; j <= b.length; j++) d[0][j] = j;
+  for(let i = 1; i <= a.length; i++) for(let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+function maskOf(word, shown){
+  return [...word].map((c, i) => /[a-zæøå]/.test(c) ? (shown.includes(i) ? c : '_') : c).join(' ');
+}
+
+/* ---------- Verten styrer spillet ---------- */
+const H = {active:false};
+function hostStartGame(){
+  Object.assign(H, {active:true, cfg:{rounds:settings.rounds, time:settings.time, level:settings.level},
+    order:shuffle(Net.list().map(p => p.id)), round:1, idx:-1, scores:{}, used:new Set(), phase:'', ops:[]});
+  H.order.forEach(id => H.scores[id] = 0);
+  Net.broadcast({t:'chat', kind:'sys', s:'Spillet starter!'});
+  nextTurn();
+}
+function pickWords(){
+  const lv = H.cfg.level, src = lv === 'blandet' ? ['lett', 'middels', 'vanskelig'] : lv === 'lett' ? ['lett', 'lett', 'middels'] : ['middels', 'vanskelig', 'vanskelig'];
+  return src.map(k => {
+    let w, n = 0;
+    do { w = pick(LISTS[k]); } while((H.used.has(w)) && n++ < 50);
+    H.used.add(w); return {w, k};
+  });
+}
+function nextTurn(){
+  // nye spillere kommer med i rekkefølgen
+  Net.list().forEach(p => { if(!H.order.includes(p.id)){ H.order.push(p.id); H.scores[p.id] = H.scores[p.id] || 0; } });
+  do {
+    H.idx++;
+    if(H.idx >= H.order.length){ H.idx = 0; H.round++; }
+    if(H.round > H.cfg.rounds) return hostEnd();
+  } while(!Net.players[H.order[H.idx]]);
+  Object.assign(H, {phase:'choose', drawer:H.order[H.idx], word:'', shown:[], guessed:{}, gained:{}, ops:[], deadline:Date.now() + CHOOSE_MS});
+  H.options = pickWords();
+  Net.broadcast({t:'ops', ops:[], reset:1});
+  publish();
+  Net.sendTo(H.drawer, {t:'choose', options:H.options, rem:CHOOSE_MS});
+}
+function hostPick(i){
+  if(H.phase !== 'choose') return;
+  const o = H.options[i] || H.options[0];
+  Object.assign(H, {phase:'draw', word:o.w, start:Date.now(), deadline:Date.now() + H.cfg.time * 1000});
+  const letters = [...o.w].filter(c => /[a-zæøå]/.test(c)).length;
+  H.hints = Math.min(2, Math.floor(letters / 3));
+  Net.sendTo(H.drawer, {t:'word', w:o.w});
+  publish();
+}
+function publicState(){
+  const total = (H.cfg.time * 1000), rem = H.deadline - Date.now();
+  return {t:'st', phase:H.phase, drawer:H.drawer, round:H.round, rounds:H.cfg.rounds, rem, total:H.phase === 'choose' ? CHOOSE_MS : H.phase === 'reveal' ? REVEAL_MS : total,
+          mask:H.word && H.phase === 'draw' ? maskOf(H.word, H.shown) : '', scores:H.scores, guessed:Object.keys(H.guessed),
+          word:H.phase === 'reveal' ? H.word : '', gained:H.phase === 'reveal' ? H.gained : null};
+}
+function publish(){ Net.broadcast(publicState()); }
+function hostEndTurn(why){
+  if(H.phase !== 'draw' && H.phase !== 'choose') return;
+  const n = Object.keys(H.guessed).length;
+  if(H.phase === 'draw' && n){ const d = Math.min(n * 40, 200); H.scores[H.drawer] = (H.scores[H.drawer] || 0) + d; H.gained[H.drawer] = d; }
+  if(!H.word) H.word = (H.options && H.options[0].w) || '';
+  Net.broadcast({t:'chat', kind:'sys', s:why});
+  H.phase = 'reveal'; H.deadline = Date.now() + REVEAL_MS;
+  publish();
+}
+function hostEnd(){
+  H.phase = 'end';
+  Net.broadcast({t:'end', scores:H.scores, names:Object.fromEntries(Net.list().map(p => [p.id, {name:p.name, color:p.color}]))});
+  H.active = false;
+}
+setInterval(() => {
+  if(!H.active || !Net.host) return;
+  const now = Date.now();
+  if(H.phase === 'choose' && now > H.deadline) hostPick(Math.floor(Math.random() * 3));
+  else if(H.phase === 'draw'){
+    if(!Net.players[H.drawer]) return hostEndTurn('Tegneren forlot spillet.');
+    if(now > H.deadline) return hostEndTurn('Tiden er ute!');
+    // hint: vis bokstaver etter hvert
+    const frac = (now - H.start) / (H.cfg.time * 1000), want = frac > .75 ? H.hints : frac > .5 ? Math.min(1, H.hints) : 0;
+    if(H.shown.length < want){
+      const cand = [...H.word].map((c, i) => /[a-zæøå]/.test(c) && !H.shown.includes(i) ? i : -1).filter(i => i >= 0);
+      if(cand.length > 1){ H.shown.push(pick(cand)); publish(); }
+    }
+  } else if(H.phase === 'reveal' && now > H.deadline) nextTurn();
+}, 250);
+function hostGuess(from, raw){
+  const s = String(raw || '').slice(0, 40).trim(); if(!s) return;
+  const already = H.phase === 'draw' && (from === H.drawer || H.guessed[from]);
+  // de som vet ordet, skriver bare til hverandre
+  const insiders = () => [H.drawer, ...Object.keys(H.guessed)];
+  if(already){
+    if(norm(s).includes(norm(H.word))) return Net.sendTo(from, {t:'chat', kind:'sys', s:'Ikke avslør ordet 😉'});
+    insiders().forEach(id => Net.sendTo(id, {t:'chat', id:from, s, kind:'secret'}));
+    return;
+  }
+  if(H.phase === 'draw' && norm(s) === norm(H.word)){
+    const n = Object.keys(H.guessed).length;
+    const rem = Math.max(0, H.deadline - Date.now()) / (H.cfg.time * 1000);
+    const pts = 50 + Math.round(200 * rem) + (n === 0 ? 50 : 0);
+    H.guessed[from] = n + 1; H.scores[from] = (H.scores[from] || 0) + pts; H.gained[from] = pts;
+    Net.broadcast({t:'chat', id:from, kind:'good', s:`gjettet riktig! +${pts}`});
+    Net.sendTo(from, {t:'word', w:H.word});
+    const guessers = Net.list().filter(p => p.id !== H.drawer);
+    if(guessers.every(p => H.guessed[p.id])) return hostEndTurn('Alle gjettet ordet!');
+    return publish();
+  }
+  Net.broadcast({t:'chat', id:from, s});
+  if(H.phase === 'draw'){
+    const a = norm(s), b = norm(H.word);
+    if(b.length >= 4 && a.length >= 3 && lev(a, b) === 1) Net.sendTo(from, {t:'chat', kind:'close', s:`«${s}» er veldig nær!`});
+  }
+}
+Net.handlers.hostMsg = (from, m) => {
+  if(!H.active) return;
+  if(m.t === 'pick' && from === H.drawer) hostPick(m.i | 0);
+  else if(m.t === 'ops' && from === H.drawer && H.phase === 'draw' && Array.isArray(m.ops)){
+    H.ops.push(...m.ops);
+    Net.broadcast({t:'ops', ops:m.ops, by:from});
+  } else if(m.t === 'guess') hostGuess(from, m.s);
+};
+Net.handlers.join = id => {
+  if(!H.active) return;
+  Net.sendTo(id, publicState());
+  Net.sendTo(id, {t:'ops', ops:H.ops, reset:1});
+  Net.broadcast({t:'chat', kind:'sys', s:`${Net.players[id].name} ble med – får tegne i neste runde.`});
+};
+Net.handlers.leave = () => { if(H.active && H.phase === 'draw'){ const g = Net.list().filter(p => p.id !== H.drawer); if(g.length && g.every(p => H.guessed[p.id])) hostEndTurn('Alle gjettet ordet!'); } };
+
+/* ---------- Hos alle spillere ---------- */
+let G = null; // {phase, drawer, mask, word, deadline, total, scores, guessed, round, rounds}
+let strokes = [], myWord = '', solo = false;
+Net.handlers.msg = m => {
+  if(m.t === 'st'){
+    const prev = G;
+    G = {...m, deadline:Date.now() + m.rem};
+    if(!$('#game').classList.contains('on')){ closeModal(); showScreen('game'); requestAnimationFrame(sizeCanvas); }
+    if(prev && prev.phase === 'end') closeModal();
+    if(G.phase === 'choose' && (!prev || prev.phase !== 'choose' || prev.drawer !== G.drawer)){
+      myWord = '';
+      const p = Net.players[G.drawer];
+      addChat({kind:'sys', s:G.drawer === Net.myId ? 'Din tur til å tegne!' : `${p ? p.name : '?'} skal tegne.`});
+    }
+    if(G.phase !== 'choose' && $('#modal').dataset.choose){ delete $('#modal').dataset.choose; closeModal(); }
+    render();
+  } else if(m.t === 'choose'){
+    $('#modal').dataset.choose = '1';
+    openModal(`<h2>Velg et ord å tegne</h2><div class="choices">${m.options.map((o, i) =>
+      `<button class="btn ${['', 'sec', 'sec'][i] || 'sec'}" data-i="${i}">${esc(o.w)}<span class="lvl">${{lett:'lett', middels:'middels', vanskelig:'vanskelig'}[o.k]}</span></button>`).join('')}</div>
+      <p class="small" id="chooseTime"></p>`, true);
+    $$('.choices .btn').forEach(b => b.onclick = () => { Net.act({t:'pick', i:+b.dataset.i}); delete $('#modal').dataset.choose; closeModal(); });
+  } else if(m.t === 'word'){ myWord = m.w; render(); }
+  else if(m.t === 'ops'){
+    if(m.reset){ strokes = []; }
+    if(m.by === Net.myId) return;
+    applyOps(m.ops); scheduleDraw();
+  } else if(m.t === 'chat') addChat(m);
+  else if(m.t === 'end') showEnd(m);
+};
+Net.handlers.players = () => {
+  if($('#lobby').classList.contains('on')) Net.renderLobby();
+  else if(!G && Net.online && !$('#game').classList.contains('on')) Net.showLobby();
+  if(G) renderPlayers();
+};
+
+const isDrawer = () => solo || (G && G.phase === 'draw' && G.drawer === Net.myId);
+function render(){
+  if(solo) return;
+  $('#rnd').textContent = G.phase === 'end' ? '' : `Runde ${G.round}/${G.rounds}`;
+  const mk = $('#mask');
+  if(G.phase === 'draw' && myWord){ mk.className = 'mask mine'; mk.innerHTML = esc(myWord.toUpperCase()); }
+  else if(G.phase === 'draw'){ mk.className = 'mask'; mk.innerHTML = esc(G.mask) + `<small>${[...G.mask.replace(/ /g, '')].length}</small>`; }
+  else { mk.className = 'mask'; mk.textContent = ''; }
+  renderPlayers();
+  const dr = Net.players[G.drawer], drName = dr ? dr.name : '?';
+  const over = $('#over');
+  if(G.phase === 'choose') over.innerHTML = `<div class="msg">${G.drawer === Net.myId ? 'Velg et ord …' : `✏️ ${esc(drName)} velger et ord …`}</div>`;
+  else if(G.phase === 'reveal'){
+    const rows = Object.entries(G.gained || {}).sort((a, b) => b[1] - a[1])
+      .map(([id, p]) => `<tr><td>${esc((Net.players[id] || {name:'?'}).name)}</td><td>+${p}</td></tr>`).join('');
+    over.innerHTML = `<div class="msg">Ordet var<b class="w">${esc(G.word)}</b>${rows ? `<table>${rows}</table>` : 'Ingen gjettet det denne gangen.'}</div>`;
+  } else over.innerHTML = '';
+  const canTools = isDrawer();
+  $('#tools').hidden = !canTools;
+  $('#cv').classList.toggle('can', canTools);
+  const gi = $('#guessIn');
+  gi.placeholder = G.phase === 'draw' && (G.drawer === Net.myId || myWord) ? 'Chat med de som vet ordet …' : 'Skriv gjetningen din …';
+  sizeCanvas();
+}
+function renderPlayers(){
+  if(!G || solo) return;
+  const list = Net.list().sort((a, b) => (G.scores[b.id] || 0) - (G.scores[a.id] || 0));
+  $('#plrow').innerHTML = list.map(p => `<span class="pchip${G.guessed.includes(p.id) ? ' ok' : ''}${p.id === G.drawer ? ' dr' : ''}">
+    <span class="dot" style="background:${p.color};margin:0"></span>${p.id === G.drawer ? '✏️ ' : ''}${esc(p.name)}${p.id === Net.myId ? ' (deg)' : ''} <b>${G.scores[p.id] || 0}</b>${G.guessed.includes(p.id) ? ' ✓' : ''}</span>`).join('');
+}
+setInterval(() => {
+  const t = $('#timer');
+  if(solo || !G || G.phase === 'end'){ if(!solo) t.textContent = ''; return; }
+  const ms = G.deadline - Date.now();
+  t.textContent = '⏱ ' + Math.max(0, Math.ceil(ms / 1000));
+  t.classList.toggle('low', G.phase === 'draw' && ms < 10000);
+  const ct = $('#chooseTime'); if(ct) ct.textContent = `Velges automatisk om ${Math.max(0, Math.ceil(ms / 1000))} s`;
+}, 250);
+
+function addChat(m){
+  const c = $('#chat'), d = document.createElement('div');
+  const p = m.id && Net.players[m.id];
+  const name = p ? `<span class="n" style="color:${p.color}">${esc(p.name)}</span> ` : '';
+  d.className = m.kind || '';
+  d.innerHTML = m.kind === 'sys' || m.kind === 'close' ? esc(m.s) : name + esc(m.s);
+  const stick = c.scrollHeight - c.scrollTop - c.clientHeight < 40;
+  c.appendChild(d);
+  while(c.children.length > 150) c.firstChild.remove();
+  if(stick) c.scrollTop = c.scrollHeight;
+}
+$('#form').onsubmit = e => {
+  e.preventDefault();
+  const s = $('#guessIn').value.trim(); if(!s) return;
+  $('#guessIn').value = '';
+  if(solo) return;
+  Net.act({t:'guess', s});
+};
+
+/* ---------- Tegning ----------
+   Operasjoner: ['b', farge, tykkelse, x, y] ny strek · ['l', x, y, x, y, …] fortsett · ['u'] angre · ['c'] tøm */
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let tool = {c:COLS[0], s:1, erase:false};
+function applyOps(ops){
+  for(const o of ops){
+    if(!Array.isArray(o)) continue;
+    if(o[0] === 'b') strokes.push({c:String(o[1]).slice(0, 9), w:+o[2] || 5, p:[+o[3], +o[4]]});
+    else if(o[0] === 'l' && strokes.length) for(let i = 1; i < o.length; i++) strokes[strokes.length - 1].p.push(+o[i]);
+    else if(o[0] === 'u') strokes.pop();
+    else if(o[0] === 'c') strokes = [];
+  }
+}
+let drawQueued = false;
+function scheduleDraw(){ if(!drawQueued){ drawQueued = true; requestAnimationFrame(() => { drawQueued = false; redraw(); }); } }
+function redraw(){
+  const k = cv.width / W;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for(const s of strokes){
+    ctx.strokeStyle = s.c; ctx.fillStyle = s.c; ctx.lineWidth = s.w * k;
+    const p = s.p;
+    if(p.length <= 2){ ctx.beginPath(); ctx.arc(p[0] * k, p[1] * k, s.w * k / 2, 0, Math.PI * 2); ctx.fill(); continue; }
+    ctx.beginPath(); ctx.moveTo(p[0] * k, p[1] * k);
+    for(let i = 2; i < p.length; i += 2) ctx.lineTo(p[i] * k, p[i + 1] * k);
+    ctx.stroke();
+  }
+}
+function sizeCanvas(){
+  const wrap = $('#cwrap'); if(!$('#game').classList.contains('on')) return;
+  const wide = matchMedia('(min-width:860px)').matches;
+  const maxW = wrap.clientWidth;
+  const maxH = wide ? wrap.clientHeight : Math.max(180, innerHeight * .46);
+  let w = Math.min(maxW, maxH * W / HGT); if(w <= 0) return;
+  const h = w * HGT / W, dpr = devicePixelRatio || 1;
+  cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  if(Math.abs(cv.width - Math.round(w * dpr)) > 1){ cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  redraw();
+}
+addEventListener('resize', sizeCanvas);
+document.addEventListener('screen', e => { if(e.detail === 'game') requestAnimationFrame(sizeCanvas); });
+
+let pending = [], drawing = false, lastPt = null;
+function pt(e){ const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * W), Math.round((e.clientY - r.top) / r.height * HGT)]; }
+function emit(op){
+  applyOps([op]); scheduleDraw();
+  if(solo) return;
+  const last = pending[pending.length - 1];
+  if(op[0] === 'l' && last && last[0] === 'l') last.push(...op.slice(1)); else pending.push(op);
+}
+setInterval(() => { if(pending.length && !solo){ Net.act({t:'ops', ops:pending}); pending = []; } }, 60);
+cv.addEventListener('pointerdown', e => {
+  if(!isDrawer()) return;
+  e.preventDefault(); cv.setPointerCapture(e.pointerId);
+  drawing = true; lastPt = pt(e);
+  emit(['b', tool.erase ? '#ffffff' : tool.c, SIZES[tool.s], ...lastPt]);
+});
+cv.addEventListener('pointermove', e => {
+  if(!drawing) return;
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for(const ev of evs.length ? evs : [e]){
+    const p = pt(ev);
+    if(Math.hypot(p[0] - lastPt[0], p[1] - lastPt[1]) < 3) continue;
+    lastPt = p; emit(['l', ...p]);
+  }
+});
+const stop = () => { drawing = false; };
+cv.addEventListener('pointerup', stop); cv.addEventListener('pointercancel', stop);
+
+function buildTools(){
+  $('#tools').innerHTML = COLS.map((c, i) => `<button class="sw" data-c="${i}" style="background:${c}" title="Farge"></button>`).join('') +
+    SIZES.map((s, i) => `<button class="sz" data-s="${i}" title="Tykkelse"><i style="width:${4 + i * 5}px;height:${4 + i * 5}px"></i></button>`).join('') +
+    `<button class="tb" id="eraseBtn" title="Viskelær">🧽</button><button class="tb" id="undoBtn" title="Angre">↶</button><button class="tb" id="clearBtn" title="Tøm">🗑</button>`;
+  $('#tools').onclick = e => {
+    const b = e.target.closest('button'); if(!b) return;
+    if(b.dataset.c){ tool.c = COLS[+b.dataset.c]; tool.erase = false; }
+    else if(b.dataset.s) tool.s = +b.dataset.s;
+    else if(b.id === 'eraseBtn') tool.erase = !tool.erase;
+    else if(b.id === 'undoBtn'){ if(isDrawer() && strokes.length) emit(['u']); }
+    else if(b.id === 'clearBtn'){ if(isDrawer() && strokes.length) emit(['c']); }
+    renderTools();
+  };
+  renderTools();
+}
+function renderTools(){
+  $$('#tools .sw').forEach(b => b.classList.toggle('on', !tool.erase && COLS[+b.dataset.c] === tool.c));
+  $$('#tools .sz').forEach(b => b.classList.toggle('on', +b.dataset.s === tool.s));
+  $('#eraseBtn').classList.toggle('on', tool.erase);
+}
+addEventListener('keydown', e => {
+  if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && isDrawer() && strokes.length && document.activeElement !== $('#guessIn')){ e.preventDefault(); emit(['u']); }
+});
+
+/* ---------- Slutt ---------- */
+function showEnd(m){
+  G = {...G, phase:'end'};
+  render();
+  const rows = Object.entries(m.scores).map(([id, s]) => ({id, s, ...(m.names[id] || Net.players[id] || {name:'?', color:'#888'})}))
+    .sort((a, b) => b.s - a.s);
+  const pl = places(rows, r => r.s);
+  openModal(`<h2>🏆 ${esc(rows[0] ? rows[0].name : '')} vant!</h2>
+    <table class="rank">${rows.map((r, i) => `<tr><td>${medal(pl[i])}</td><td><span class="dot" style="background:${r.color}"></span>${esc(r.name)}</td><td class="pts">${r.s} p</td></tr>`).join('')}</table>
+    <p class="small">Gjetter: opptil 300 poeng (raskere gir mer, først ute får 50 ekstra). Tegner: 40 poeng per riktig gjetning.</p>
+    <div class="btns" style="margin-top:14px">${Net.host ? '<button class="btn green" id="againBtn">Spill igjen</button>' : '<p class="small">Venter på at verten starter på nytt …</p>'}<button class="btn sec" id="menuBtn">Meny</button></div>`, true);
+  if(Net.host) $('#againBtn').onclick = () => { closeModal(); hostStartGame(); };
+  $('#menuBtn').onclick = goMenu;
+}
+
+/* ---------- Meny og oppstart ---------- */
+function goMenu(){
+  Net.leave(); H.active = false; G = null; solo = false; strokes = []; myWord = '';
+  closeModal(); history.replaceState(null, '', location.pathname); showScreen('menu');
+}
+$('#soloBtn').onclick = () => {
+  Net.leave(); solo = true; strokes = []; G = null;
+  const all = [...LISTS.lett, ...LISTS.middels, ...LISTS.vanskelig];
+  const next = () => { strokes = []; myWord = pick(all); $('#mask').className = 'mask mine'; $('#mask').textContent = myWord.toUpperCase(); scheduleDraw(); };
+  showScreen('game'); next();
+  $('#rnd').textContent = 'Øving';
+  $('#timer').innerHTML = '<button class="btn sec small" id="nextWord">Nytt ord</button>';
+  $('#nextWord').onclick = next;
+  $('#plrow').innerHTML = ''; $('#over').innerHTML = '';
+  $('#chat').innerHTML = '<div class="sys">Øvingsmodus: tegn så mye du vil. Chatten brukes bare når dere spiller online.</div>';
+  $('#tools').hidden = false; cv.classList.add('can');
+  requestAnimationFrame(sizeCanvas);
+};
+$('#homeBtn').onclick = () => { if(Net.online && G && G.phase !== 'end' && !confirm('Forlate spillet?')) return; goMenu(); };
+$('#helpBtn').onclick = showHelp;
+$('#modal').addEventListener('click', e => { if(e.target.id === 'modal' && !$('#modal').dataset.locked) closeModal(); });
+function showHelp(){
+  openModal(`<h2>Tegn og gjett</h2>
+    <p>Spillerne tegner etter tur. Den som tegner, velger ett av tre hemmelige ord og har begrenset tid på seg til å tegne det. Ingen bokstaver eller tall i tegningen!</p>
+    <p>De andre gjetter ved å skrive i chatten. Jo raskere du gjetter riktig, jo flere poeng får du. Tegneren får poeng for hver som gjetter riktig.</p>
+    <p>Etter halve tiden vises en bokstav som hint, og etter tre fjerdedeler én til. Skriver du nesten riktig, får du beskjed om at du er nær.</p>
+    <p class="small">Når du har gjettet riktig, ser du ordet, og det du skriver, vises bare for de andre som vet det.</p>
+    <div class="btns"><button class="btn" onclick="closeModal()">Skjønner!</button></div>`);
+}
+
+buildTools();
+setupSegs(settings, save);
+setupOnline({
+  prefix:'tegnegjett',
+  info:() => `${settings.rounds} ${settings.rounds === 1 ? 'runde' : 'runder'}, ${settings.time} sekunder per tegning, ${{lett:'lette', blandet:'blandede', vanskelig:'vanskelige'}[settings.level]} ord. Alle tegner én gang per runde.`,
+  start:() => hostStartGame(),
+  drop:() => { G = null; H.active = false; closeModal(); showScreen('menu'); }
+});
+if(!store.get('tegnegjett-seen-help', false)){ store.set('tegnegjett-seen-help', true); showHelp(); }
+</script>
+</body>
+</html>

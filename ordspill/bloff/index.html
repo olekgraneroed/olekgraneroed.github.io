@@ -59,6 +59,7 @@ textarea.txt{min-height:96px;resize:vertical;line-height:1.4}
       <div class="row"><label>Antall ord</label><div class="seg" data-key="rounds"><button data-v="5">5</button><button data-v="8">8</button><button data-v="12">12</button></div></div>
       <div class="row"><label>Tid til å skrive</label><div class="seg" data-key="time"><button data-v="60">60 s</button><button data-v="90">90 s</button><button data-v="150">150 s</button></div></div>
     </div>
+    <p class="small" style="text-align:center;margin:0">Ordforklaringene er bearbeidet fra <a href="https://ordbokene.no/" target="_blank" rel="noopener">Bokmålsordboka</a> (Språkrådet og Universitetet i Bergen), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
     <div class="card">
       <h2>Spill online</h2>
       <p>Lag et rom og del koden. Best med 3–8 spillere, gjerne på video eller rundt samme bord med hver sin telefon.</p>
@@ -109,8 +110,10 @@ function hostStartGame(){
 function nextWord(skipping){
   if(!skipping) H.round++;
   if(H.round > H.cfg.rounds) return hostEnd();
+  // trekkBlofford() fra ord.js husker brukte ord mellom spill, så de ikke kommer igjen for tidlig
   let e, n = 0;
-  do { e = pick(BLOFFORD); } while(H.used.has(e[0]) && n++ < 200);
+  if(window.trekkBlofford) do { e = trekkBlofford(); } while(H.used.has(e[0]) && n++ < 20);
+  else do { e = pick(BLOFFORD); } while(H.used.has(e[0]) && n++ < 200);
   H.used.add(e[0]);
   Object.assign(H, {phase:'write', word:e[0], real:tidy(e[1]), defs:{}, votes:{}, options:[], results:null, gained:{}, deadline:Date.now() + H.cfg.time * 1000});
   publish();
@@ -309,6 +312,7 @@ function showHelp(){
     <p>Når alle har skrevet, blandes bløffene med den ekte forklaringen. Stem på den du tror er riktig. Du kan ikke stemme på din egen.</p>
     <p><b>Poeng:</b> 2 for å finne den ekte forklaringen, og 1 for hver spiller som går på bløffen din. Skriver du (nesten ordrett) den ekte forklaringen, får du også 2 poeng.</p>
     <p class="small">Kjenner du ordet fra før? Trykk på knappen for å få et nytt ord.</p>
+    <p class="small">Ordforklaringene er bearbeidet fra Bokmålsordboka (Språkrådet og Universitetet i Bergen, ordbokene.no), CC BY 4.0.</p>
     <div class="btns"><button class="btn" onclick="closeModal()">Skjønner!</button></div>`);
 }
 

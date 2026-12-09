@@ -53,6 +53,8 @@ canvas.can{cursor:crosshair}
 .inrow input{flex:1;min-width:0}
 .choices{display:flex;flex-direction:column;gap:8px;margin:12px 0}
 .choices .btn{font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em}
+.adult{display:flex;align-items:center;gap:8px;cursor:pointer}
+.adult input{width:20px;height:20px;accent-color:var(--danger)}
 .choices .lvl{font-size:.7rem;opacity:.8;text-transform:none;letter-spacing:0;margin-left:6px}
 @media (min-width:860px){
   .main{flex-direction:row;padding:12px}
@@ -76,6 +78,7 @@ canvas.can{cursor:crosshair}
       <div class="row"><label>Runder</label><div class="seg" data-key="rounds"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="5">5</button></div></div>
       <div class="row"><label>Tid til å tegne</label><div class="seg" data-key="time"><button data-v="60">60 s</button><button data-v="80">80 s</button><button data-v="120">120 s</button></div></div>
       <div class="row"><label>Ordene</label><div class="seg" data-key="level"><button data-v="lett">Lette</button><button data-v="blandet">Blandet</button><button data-v="vanskelig">Vanskelige</button></div></div>
+      <div class="row"><label class="adult"><input type="checkbox" id="adult"> 🔞 18+ – ord for voksne</label></div>
       <p class="small" style="margin:6px 0 0">I hver runde tegner alle én gang. Tegneren velger mellom tre ord.</p>
     </div>
     <div class="card">
@@ -128,7 +131,7 @@ canvas.can{cursor:crosshair}
 <script src="ord.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 <script>
-const settings = Object.assign({rounds:3, time:80, level:'blandet'}, store.get('tegnegjett-settings', {}));
+const settings = Object.assign({rounds:3, time:80, level:'blandet', adult:false}, store.get('tegnegjett-settings', {}));
 const save = () => store.set('tegnegjett-settings', settings);
 const W = 1000, HGT = 750; // tegnekoordinater, uavhengig av skjermstørrelse
 const COLS = ['#1d1d1f', '#8a8a90', '#ffffff', '#e03131', '#f76707', '#fcc419', '#2f9e44', '#1c7ed6', '#7048e8', '#e64980', '#8b5a2b', '#f1c27d'];
@@ -136,7 +139,10 @@ const SIZES = [5, 12, 26, 48];
 const CHOOSE_MS = 15000, REVEAL_MS = 5500;
 
 const LISTS = {};
+const LISTS_V = {};
 for(const k in TEGNEORD) LISTS[k] = [...new Set(TEGNEORD[k].trim().split(/\s+/))];
+for(const k in TEGNEORD_VOKSEN) LISTS_V[k] = [...new Set(TEGNEORD_VOKSEN[k].trim().split(/\s+/))];
+const lists = adult => adult ? LISTS_V : LISTS;
 const norm = s => String(s).toLowerCase().replace(/[^a-zæøåéü]/g, '');
 function lev(a, b){
   const d = Array.from({length:a.length + 1}, (_, i) => [i]);
@@ -152,7 +158,7 @@ function maskOf(word, shown){
 /* ---------- Verten styrer spillet ---------- */
 const H = {active:false};
 function hostStartGame(){
-  Object.assign(H, {active:true, cfg:{rounds:settings.rounds, time:settings.time, level:settings.level},
+  Object.assign(H, {active:true, cfg:{rounds:settings.rounds, time:settings.time, level:settings.level, adult:!!settings.adult},
     order:shuffle(Net.list().map(p => p.id)), round:1, idx:-1, scores:{}, used:new Set(), phase:'', ops:[]});
   H.order.forEach(id => H.scores[id] = 0);
   Net.broadcast({t:'chat', kind:'sys', s:'Spillet starter!'});
@@ -162,7 +168,7 @@ function pickWords(){
   const lv = H.cfg.level, src = lv === 'blandet' ? ['lett', 'middels', 'vanskelig'] : lv === 'lett' ? ['lett', 'lett', 'middels'] : ['middels', 'vanskelig', 'vanskelig'];
   return src.map(k => {
     let w, n = 0;
-    do { w = pick(LISTS[k]); } while((H.used.has(w)) && n++ < 50);
+    do { w = pick(lists(H.cfg.adult)[k]); } while((H.used.has(w)) && n++ < 50);
     H.used.add(w); return {w, k};
   });
 }
@@ -191,7 +197,7 @@ function hostPick(i){
 }
 function publicState(){
   const total = (H.cfg.time * 1000), rem = H.deadline - Date.now();
-  return {t:'st', phase:H.phase, drawer:H.drawer, round:H.round, rounds:H.cfg.rounds, rem, total:H.phase === 'choose' ? CHOOSE_MS : H.phase === 'reveal' ? REVEAL_MS : total,
+  return {t:'st', adult:H.cfg.adult, phase:H.phase, drawer:H.drawer, round:H.round, rounds:H.cfg.rounds, rem, total:H.phase === 'choose' ? CHOOSE_MS : H.phase === 'reveal' ? REVEAL_MS : total,
           mask:H.word && H.phase === 'draw' ? maskOf(H.word, H.shown) : '', scores:H.scores, guessed:Object.keys(H.guessed),
           word:H.phase === 'reveal' ? H.word : '', gained:H.phase === 'reveal' ? H.gained : null};
 }
@@ -307,7 +313,7 @@ Net.handlers.players = () => {
 const isDrawer = () => solo || (G && G.phase === 'draw' && G.drawer === Net.myId);
 function render(){
   if(solo) return;
-  $('#rnd').textContent = G.phase === 'end' ? '' : `Runde ${G.round}/${G.rounds}`;
+  $('#rnd').textContent = G.phase === 'end' ? '' : `Runde ${G.round}/${G.rounds}${G.adult ? ' · 18+' : ''}`;
   const mk = $('#mask');
   if(G.phase === 'draw' && myWord){ mk.className = 'mask mine'; mk.innerHTML = esc(myWord.toUpperCase()); }
   else if(G.phase === 'draw'){ mk.className = 'mask'; mk.innerHTML = esc(G.mask) + `<small>${[...G.mask.replace(/ /g, '')].length}</small>`; }
@@ -477,10 +483,10 @@ function goMenu(){
 }
 $('#soloBtn').onclick = () => {
   Net.leave(); solo = true; strokes = []; G = null;
-  const all = [...LISTS.lett, ...LISTS.middels, ...LISTS.vanskelig];
+  const L = lists(settings.adult), all = [...L.lett, ...L.middels, ...L.vanskelig];
   const next = () => { strokes = []; myWord = pick(all); $('#mask').className = 'mask mine'; $('#mask').textContent = myWord.toUpperCase(); scheduleDraw(); };
   showScreen('game'); next();
-  $('#rnd').textContent = 'Øving';
+  $('#rnd').textContent = settings.adult ? 'Øving · 18+' : 'Øving';
   $('#timer').innerHTML = '<button class="btn sec small" id="nextWord">Nytt ord</button>';
   $('#nextWord').onclick = next;
   $('#plrow').innerHTML = ''; $('#over').innerHTML = '';
@@ -502,9 +508,14 @@ function showHelp(){
 
 buildTools();
 setupSegs(settings, save);
+$('#adult').checked = !!settings.adult;
+$('#adult').onchange = e => {
+  if(e.target.checked && !confirm('18+-ordene handler om fest, flørt og voksenliv. Er alle som skal spille, over 18 år?')){ e.target.checked = false; return; }
+  settings.adult = e.target.checked; save();
+};
 setupOnline({
   prefix:'tegnegjett',
-  info:() => `${settings.rounds} ${settings.rounds === 1 ? 'runde' : 'runder'}, ${settings.time} sekunder per tegning, ${{lett:'lette', blandet:'blandede', vanskelig:'vanskelige'}[settings.level]} ord. Alle tegner én gang per runde.`,
+  info:() => `${settings.rounds} ${settings.rounds === 1 ? 'runde' : 'runder'}, ${settings.time} sekunder per tegning, ${{lett:'lette', blandet:'blandede', vanskelig:'vanskelige'}[settings.level]} ${settings.adult ? '18+-ord for voksne' : 'ord'}. Alle tegner én gang per runde.`,
   start:() => hostStartGame(),
   drop:() => { G = null; H.active = false; closeModal(); showScreen('menu'); }
 });

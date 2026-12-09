@@ -40,3 +40,23 @@ tyngdekraft ekko skygge speilbilde drøm hikke nysing gjesp søvngjenger
 selfie sjekkliste kalender alarm wifi passord e-post bursdag
 `
 };
+
+/* 18+: ord for voksne, brukes når «18+ – ord for voksne» er krysset av. Bindestrek = flere ord. */
+window.TEGNEORD_VOKSEN = {
+  lett: `
+øl vin shot champagne cocktail tequila bakrus kondom bh truse tanga bikini badekåpe
+kyss sugemerke rumpe navle tatovering piercing sixpack ølmage sigar snus kebab
+bartender dørvakt håndjern pisk boblebad dobbeltseng
+`,
+  middels: `
+drikkelek ølpong vorspiel nachspiel julebord firmafest russebuss utdrikningslag fyllemat
+taxikø hjemmebrent promille tungekyss flørt stripper stangdans strippeklubb nakenbading
+speedo trekant forspill bryllupsnatt hotellrom morgenånde sjekkereplikk kjærlighetsbrev
+hjertesorg svigermor fyllesms eksen
+`,
+  vanskelig: `
+fylleangst midtlivskrise skilsmisse kontorflørt julebordsflørt graviditetstest blackout
+glidemiddel speeddating rollespill parterapi sugardaddy angrepille nakenbilde dagen-derpå
+ekskjæreste sexbombe badstuflørt sjalusi samboerskap
+`
+};

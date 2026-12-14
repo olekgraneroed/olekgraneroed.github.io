@@ -510,7 +510,7 @@ buildTools();
 setupSegs(settings, save);
 $('#adult').checked = !!settings.adult;
 $('#adult').onchange = e => {
-  if(e.target.checked && !confirm('18+-ordene handler om fest, flørt og voksenliv. Er alle som skal spille, over 18 år?')){ e.target.checked = false; return; }
+  if(e.target.checked && !confirm('18+-ordene inneholder grove og seksuelle ord, i tillegg til fest og fyll. Er alle som skal spille, over 18 år og med på det?')){ e.target.checked = false; return; }
   settings.adult = e.target.checked; save();
 };
 setupOnline({

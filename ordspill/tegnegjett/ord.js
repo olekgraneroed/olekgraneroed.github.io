@@ -41,22 +41,35 @@ selfie sjekkliste kalender alarm wifi passord e-post bursdag
 `
 };
 
-/* 18+: ord for voksne, brukes når «18+ – ord for voksne» er krysset av. Bindestrek = flere ord. */
+/* 18+: grove og seksuelle ord, fest og fyll. Brukes bare når «18+ – ord for voksne» er krysset av. Bindestrek = flere ord. */
 window.TEGNEORD_VOKSEN = {
   lett: `
 øl vin shot champagne cocktail tequila bakrus kondom bh truse tanga bikini badekåpe
 kyss sugemerke rumpe navle tatovering piercing sixpack ølmage sigar snus kebab
 bartender dørvakt håndjern pisk boblebad dobbeltseng
+pupper pikk kuk baller dildo vibrator nippel stringtruse naken kåt kline rompeklask
+sexleketøy korsett strømpebånd nettingstrømper aubergine fersken agurk pølse fis spy bæsj rap
+tiss morgenstiv lateksdrakt lenker
+rørleggersprekk fyllefant ølbriller hengepupper mannepupper skjørtejeger hentesveis navlelo fyllecelle prompepute ølhjelm festbrems
+rumpehake
 `,
   middels: `
 drikkelek ølpong vorspiel nachspiel julebord firmafest russebuss utdrikningslag fyllemat
 taxikø hjemmebrent promille tungekyss flørt stripper stangdans strippeklubb nakenbading
 speedo trekant forspill bryllupsnatt hotellrom morgenånde sjekkereplikk kjærlighetsbrev
 hjertesorg svigermor fyllesms eksen
+ sekstini misjonærstilling knulle pule runke slikke suge stønne orgasme kjønnshår silikonpupper
+flaskeleken sannhet-eller-konsekvens strippepoker nakenyoga fyllespy tissetrengt sexdukke lapdans sexshop pornoblad rasshøl fyllesex
+morgensex
+morgenbrød kjøttfløyte bollemus bukseslange kameltå strippestang nakenkalender sengegymnastikk pølsefest
 `,
   vanskelig: `
 fylleangst midtlivskrise skilsmisse kontorflørt julebordsflørt graviditetstest blackout
 glidemiddel speeddating rollespill parterapi sugardaddy angrepille nakenbilde dagen-derpå
 ekskjæreste sexbombe badstuflørt sjalusi samboerskap
+viagra ereksjon prestasjonsangst knullevenn one-night-stand walk-of-shame sexting gruppesex swingerklubb sadomaso rumpeplugg penispumpe
+intimbarbering kyskhetsbelte sædbank klamydia hemoroider sexavhengig pornostjerne fakeorgasme
+mikropenis hengepung penisring buttplug dobbeltdildo sexhuske runkesokk pikkmåling pornobart pulesveis pikkforlenger fittefis
+kukost danglebær pikktryne orgie fotfetisj doggystyle
 `
 };

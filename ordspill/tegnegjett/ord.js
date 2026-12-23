@@ -52,6 +52,9 @@ sexleketøy korsett strømpebånd nettingstrømper aubergine fersken agurk pøls
 tiss morgenstiv lateksdrakt lenker
 rørleggersprekk fyllefant ølbriller hengepupper mannepupper skjørtejeger hentesveis navlelo fyllecelle prompepute ølhjelm festbrems
 rumpehake
+rompehår brysthår ølbong nakenløper trusetyv playboykanin kondomautomat ølfis fyllekjeft pikkbilde rumpeklyp tissekonkurranse
+nakenfest strippeshow rompetatovering korsryggtatovering tungepiercing armsvette fotsvette nakenselfie pikkpasta pikksugerør pikkballong puppekake
+vannseng drittings
 `,
   middels: `
 drikkelek ølpong vorspiel nachspiel julebord firmafest russebuss utdrikningslag fyllemat
@@ -62,6 +65,8 @@ hjertesorg svigermor fyllesms eksen
 flaskeleken sannhet-eller-konsekvens strippepoker nakenyoga fyllespy tissetrengt sexdukke lapdans sexshop pornoblad rasshøl fyllesex
 morgensex
 morgenbrød kjøttfløyte bollemus bukseslange kameltå strippestang nakenkalender sengegymnastikk pølsefest
+blowjob håndjobb analsex skittenprat dominatrix lateksmaske rideavling kneble øyebind sexrom speil-i-taket pornofilm
+sexvideo fyllefest julebordsklin fylleringing rebound brudepar kåtsms sexmaraton sexferie nudiststrand baksetesex
 `,
   vanskelig: `
 fylleangst midtlivskrise skilsmisse kontorflørt julebordsflørt graviditetstest blackout
@@ -71,5 +76,7 @@ viagra ereksjon prestasjonsangst knullevenn one-night-stand walk-of-shame sextin
 intimbarbering kyskhetsbelte sædbank klamydia hemoroider sexavhengig pornostjerne fakeorgasme
 mikropenis hengepung penisring buttplug dobbeltdildo sexhuske runkesokk pikkmåling pornobart pulesveis pikkforlenger fittefis
 kukost danglebær pikktryne orgie fotfetisj doggystyle
+pornohistorikk inkognitomodus kondomsprekk morgenkvalme tidligutløsning impotens kjønnssykdom mile-high-club sexterapeut potenspiller utroskap elskerinne
+seksuell-spenning førstegangsangst sjekketriks hotelldate sexrobot nakenmodell
 `
 };

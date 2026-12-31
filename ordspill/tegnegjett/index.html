@@ -56,6 +56,33 @@ canvas.can{cursor:crosshair}
 .adult{display:flex;align-items:center;gap:8px;cursor:pointer}
 .adult input{width:20px;height:20px;accent-color:var(--danger)}
 .choices .lvl{font-size:.7rem;opacity:.8;text-transform:none;letter-spacing:0;margin-left:6px}
+/* TV-skjerm: bare visning, ingen tegning eller gjetning */
+.tvcard{border:2px solid var(--accent)}
+.tvqr{display:none}
+body.tv .app{max-width:none}
+body.tv #form, body.tv #tools{display:none !important}
+body.tv header h1{font-size:1.6rem}
+body.tv .main{flex-direction:row;padding:14px 18px;gap:18px}
+body.tv .left{flex:1;min-width:0;min-height:0}
+body.tv .cwrap{flex:1;min-height:0;align-items:center}
+body.tv .right{flex:none;width:clamp(300px,26vw,460px)}
+body.tv .topbar{padding:10px 22px}
+body.tv .topbar .rnd{font-size:1.3rem}
+body.tv .topbar .timer{font-size:2.2rem}
+body.tv .mask{font-size:clamp(1.8rem,3.4vw,3.2rem)}
+body.tv .mask small{font-size:1rem}
+body.tv .plrow{flex-direction:column;flex-wrap:nowrap;gap:6px}
+body.tv .pchip{font-size:clamp(1rem,1.5vw,1.4rem);padding:7px 14px;border-radius:12px;justify-content:flex-start}
+body.tv .pchip b{margin-left:auto}
+body.tv .chat{font-size:clamp(1rem,1.35vw,1.3rem)}
+body.tv .over .msg{font-size:1.4rem;padding:22px 34px}
+body.tv .over .msg b.w{font-size:3.2rem}
+body.tv .over .msg table{font-size:1.3rem}
+body.tv #lobby .code{font-size:clamp(3.5rem,9vw,7rem);letter-spacing:.15em}
+body.tv .tvqr{display:block;margin:12px auto 4px;width:min(260px,60vw);background:#fff;padding:10px;border-radius:12px}
+body.tv .tvqr svg{display:block;width:100%;height:auto}
+body.tv #lobby .linkbox{display:none}
+body.tv #lobbyPlayers li{font-size:1.2rem}
 @media (min-width:860px){
   .main{flex-direction:row;padding:12px}
   .left{flex:1;min-width:0;min-height:0}
@@ -69,7 +96,7 @@ canvas.can{cursor:crosshair}
   <header>
     <div class="hdr-left"><a class="iconbtn" id="hubBtn" href="../">‹ Ordspill</a><button class="iconbtn" id="homeBtn" hidden>‹ Meny</button></div>
     <h1>TEGN<span>&amp;GJETT</span></h1>
-    <div class="hdr-right"><button class="iconbtn" id="helpBtn" title="Hvordan spille">?</button></div>
+    <div class="hdr-right"><button class="iconbtn" id="fsBtn" title="Fullskjerm" hidden>⛶</button><button class="iconbtn" id="helpBtn" title="Hvordan spille">?</button></div>
   </header>
 
   <section class="screen menu on" id="menu">
@@ -88,6 +115,11 @@ canvas.can{cursor:crosshair}
       <div class="btns" style="margin-bottom:8px"><button class="btn" id="hostBtn">Lag rom</button></div>
       <div class="linkbox" style="margin-top:0"><input class="txt" id="joinCode" placeholder="Romkode" maxlength="5" style="text-transform:uppercase"><button class="btn sec" id="joinBtn">Bli med</button></div>
     </div>
+    <div class="card tvcard">
+      <h2>📺 Vis på TV</h2>
+      <p>Åpne denne siden på TV-en eller en PC koblet til TV-en. Skjermen lager rommet og viser tegningen, poengene og gjetningene. Alle tegner og gjetter på hver sin mobil.</p>
+      <div class="btns"><button class="btn" id="tvBtn">Start som TV-skjerm</button></div>
+    </div>
     <div class="card">
       <h2>Øv alene</h2>
       <p>Få et tilfeldig ord og tegn i fred. Fint for å teste verktøyene.</p>
@@ -99,6 +131,8 @@ canvas.can{cursor:crosshair}
     <div class="card" style="text-align:center">
       <p style="margin-bottom:4px">Romkode</p>
       <div class="code" id="roomCode">-----</div>
+      <div class="tvqr" id="tvQr"></div>
+      <p class="small" id="tvHint" hidden></p>
       <div class="linkbox"><input class="txt" id="roomLink" readonly><button class="btn sec" id="roomCopy">Kopier</button></div>
     </div>
     <div class="card"><h2>Spillere</h2><ul class="players" id="lobbyPlayers"></ul></div>
@@ -155,11 +189,16 @@ function maskOf(word, shown){
   return [...word].map((c, i) => /[a-zæøå]/.test(c) ? (shown.includes(i) ? c : '_') : c).join(' ');
 }
 
+/* En TV-skjerm er med i rommet, men tegner, gjetter og teller ikke. */
+const players = () => Net.list().filter(p => !p.tv);
+let tvMode = false;
+
 /* ---------- Verten styrer spillet ---------- */
 const H = {active:false};
 function hostStartGame(){
+  if(!players().length) return toast('Ingen spillere har blitt med ennå');
   Object.assign(H, {active:true, cfg:{rounds:settings.rounds, time:settings.time, level:settings.level, adult:!!settings.adult},
-    order:shuffle(Net.list().map(p => p.id)), round:1, idx:-1, scores:{}, used:new Set(), phase:'', ops:[]});
+    order:shuffle(players().map(p => p.id)), round:1, idx:-1, scores:{}, used:new Set(), phase:'', ops:[]});
   H.order.forEach(id => H.scores[id] = 0);
   Net.broadcast({t:'chat', kind:'sys', s:'Spillet starter!'});
   nextTurn();
@@ -174,7 +213,7 @@ function pickWords(){
 }
 function nextTurn(){
   // nye spillere kommer med i rekkefølgen
-  Net.list().forEach(p => { if(!H.order.includes(p.id)){ H.order.push(p.id); H.scores[p.id] = H.scores[p.id] || 0; } });
+  players().forEach(p => { if(!H.order.includes(p.id)){ H.order.push(p.id); H.scores[p.id] = H.scores[p.id] || 0; } });
   do {
     H.idx++;
     if(H.idx >= H.order.length){ H.idx = 0; H.round++; }
@@ -213,7 +252,7 @@ function hostEndTurn(why){
 }
 function hostEnd(){
   H.phase = 'end';
-  Net.broadcast({t:'end', scores:H.scores, names:Object.fromEntries(Net.list().map(p => [p.id, {name:p.name, color:p.color}]))});
+  Net.broadcast({t:'end', scores:H.scores, names:Object.fromEntries(players().map(p => [p.id, {name:p.name, color:p.color}]))});
   H.active = false;
 }
 setInterval(() => {
@@ -248,7 +287,7 @@ function hostGuess(from, raw){
     H.guessed[from] = n + 1; H.scores[from] = (H.scores[from] || 0) + pts; H.gained[from] = pts;
     Net.broadcast({t:'chat', id:from, kind:'good', s:`gjettet riktig! +${pts}`});
     Net.sendTo(from, {t:'word', w:H.word});
-    const guessers = Net.list().filter(p => p.id !== H.drawer);
+    const guessers = players().filter(p => p.id !== H.drawer);
     if(guessers.every(p => H.guessed[p.id])) return hostEndTurn('Alle gjettet ordet!');
     return publish();
   }
@@ -270,9 +309,9 @@ Net.handlers.join = id => {
   if(!H.active) return;
   Net.sendTo(id, publicState());
   Net.sendTo(id, {t:'ops', ops:H.ops, reset:1});
-  Net.broadcast({t:'chat', kind:'sys', s:`${Net.players[id].name} ble med – får tegne i neste runde.`});
+  Net.broadcast({t:'chat', kind:'sys', s:`${Net.players[id].name} ble med – får tegne i neste tur.`});
 };
-Net.handlers.leave = () => { if(H.active && H.phase === 'draw'){ const g = Net.list().filter(p => p.id !== H.drawer); if(g.length && g.every(p => H.guessed[p.id])) hostEndTurn('Alle gjettet ordet!'); } };
+Net.handlers.leave = () => { if(H.active && H.phase === 'draw'){ const g = players().filter(p => p.id !== H.drawer); if(g.length && g.every(p => H.guessed[p.id])) hostEndTurn('Alle gjettet ordet!'); } };
 
 /* ---------- Hos alle spillere ---------- */
 let G = null; // {phase, drawer, mask, word, deadline, total, scores, guessed, round, rounds}
@@ -336,7 +375,7 @@ function render(){
 }
 function renderPlayers(){
   if(!G || solo) return;
-  const list = Net.list().sort((a, b) => (G.scores[b.id] || 0) - (G.scores[a.id] || 0));
+  const list = players().sort((a, b) => (G.scores[b.id] || 0) - (G.scores[a.id] || 0));
   $('#plrow').innerHTML = list.map(p => `<span class="pchip${G.guessed.includes(p.id) ? ' ok' : ''}${p.id === G.drawer ? ' dr' : ''}">
     <span class="dot" style="background:${p.color};margin:0"></span>${p.id === G.drawer ? '✏️ ' : ''}${esc(p.name)}${p.id === Net.myId ? ' (deg)' : ''} <b>${G.scores[p.id] || 0}</b>${G.guessed.includes(p.id) ? ' ✓' : ''}</span>`).join('');
 }
@@ -398,7 +437,7 @@ function redraw(){
 }
 function sizeCanvas(){
   const wrap = $('#cwrap'); if(!$('#game').classList.contains('on')) return;
-  const wide = matchMedia('(min-width:860px)').matches;
+  const wide = tvMode || matchMedia('(min-width:860px)').matches;
   const maxW = wrap.clientWidth;
   const maxH = wide ? wrap.clientHeight : Math.max(180, innerHeight * .46);
   let w = Math.min(maxW, maxH * W / HGT); if(w <= 0) return;
@@ -471,18 +510,19 @@ function showEnd(m){
   openModal(`<h2>🏆 ${esc(rows[0] ? rows[0].name : '')} vant!</h2>
     <table class="rank">${rows.map((r, i) => `<tr><td>${medal(pl[i])}</td><td><span class="dot" style="background:${r.color}"></span>${esc(r.name)}</td><td class="pts">${r.s} p</td></tr>`).join('')}</table>
     <p class="small">Gjetter: opptil 300 poeng (raskere gir mer, først ute får 50 ekstra). Tegner: 40 poeng per riktig gjetning.</p>
-    <div class="btns" style="margin-top:14px">${Net.host ? '<button class="btn green" id="againBtn">Spill igjen</button>' : '<p class="small">Venter på at verten starter på nytt …</p>'}<button class="btn sec" id="menuBtn">Meny</button></div>`, true);
+    <div class="btns" style="margin-top:14px">${Net.host ? '<button class="btn green" id="againBtn">Spill igjen</button>' : `<p class="small">Venter på at ${(Net.players[Net.hostId] || {}).tv ? 'TV-skjermen' : 'verten'} starter på nytt …</p>`}<button class="btn sec" id="menuBtn">Meny</button></div>`, true);
   if(Net.host) $('#againBtn').onclick = () => { closeModal(); hostStartGame(); };
   $('#menuBtn').onclick = goMenu;
 }
 
 /* ---------- Meny og oppstart ---------- */
 function goMenu(){
+  setTv(false);
   Net.leave(); H.active = false; G = null; solo = false; strokes = []; myWord = '';
   closeModal(); history.replaceState(null, '', location.pathname); showScreen('menu');
 }
 $('#soloBtn').onclick = () => {
-  Net.leave(); solo = true; strokes = []; G = null;
+  setTv(false); Net.leave(); solo = true; strokes = []; G = null;
   const L = lists(settings.adult), all = [...L.lett, ...L.middels, ...L.vanskelig];
   const next = () => { strokes = []; myWord = pick(all); $('#mask').className = 'mask mine'; $('#mask').textContent = myWord.toUpperCase(); scheduleDraw(); };
   showScreen('game'); next();
@@ -515,10 +555,58 @@ $('#adult').onchange = e => {
 };
 setupOnline({
   prefix:'tegnegjett',
-  info:() => `${settings.rounds} ${settings.rounds === 1 ? 'runde' : 'runder'}, ${settings.time} sekunder per tegning, ${{lett:'lette', blandet:'blandede', vanskelig:'vanskelige'}[settings.level]} ${settings.adult ? '18+-ord for voksne' : 'ord'}. Alle tegner én gang per runde.`,
+  info:() => (tvMode ? 'Gå inn på siden på mobilen (skann QR-koden) og skriv koden over for å bli med. ' : '') + `${settings.rounds} ${settings.rounds === 1 ? 'runde' : 'runder'}, ${settings.time} sekunder per tegning, ${{lett:'lette', blandet:'blandede', vanskelig:'vanskelige'}[settings.level]} ${settings.adult ? '18+-ord for voksne' : 'ord'}. Alle tegner én gang per runde.`,
   start:() => hostStartGame(),
-  drop:() => { G = null; H.active = false; closeModal(); showScreen('menu'); }
+  drop:() => { setTv(false); G = null; H.active = false; closeModal(); showScreen('menu'); }
 });
+/* ---------- TV-skjerm ---------- */
+let wakeLock = null;
+function setTv(on){
+  tvMode = on;
+  document.body.classList.toggle('tv', on);
+  $('#fsBtn').hidden = !on;
+  $('#tvHint').hidden = !on;
+  if(!on){
+    $('#tvQr').innerHTML = '';
+    if(wakeLock){ wakeLock.release().catch(() => {}); wakeLock = null; }
+    if(document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  } else if(navigator.wakeLock){
+    // hold skjermen våken mens spillet vises
+    navigator.wakeLock.request('screen').then(l => wakeLock = l).catch(() => {});
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if(tvMode && !wakeLock && document.visibilityState === 'visible' && navigator.wakeLock) navigator.wakeLock.request('screen').then(l => wakeLock = l).catch(() => {});
+});
+function loadQrLib(){
+  if(window.qrcode) return Promise.resolve();
+  return new Promise((ok, fail) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+    sc.onload = ok; sc.onerror = fail; document.head.appendChild(sc);
+  });
+}
+function showTvLobby(){
+  Net.showLobby();
+  const link = location.origin + location.pathname + '#rom=' + Net.code;
+  $('#tvHint').textContent = link.replace(/^https?:\/\//, '').replace('#rom=' + Net.code, '');
+  loadQrLib().then(() => {
+    if(!tvMode || typeof qrcode !== 'function') return;
+    const q = qrcode(0, 'M'); q.addData(link); q.make();
+    $('#tvQr').innerHTML = q.createSvgTag({cellSize:4, margin:2, scalable:true});
+  }).catch(() => {});
+}
+$('#tvBtn').onclick = () => {
+  if(!Net.ready()) return;
+  setTv(true);
+  Net.create('📺 TV-skjerm', () => { Net.players[Net.myId].tv = true; showTvLobby(); });
+};
+$('#fsBtn').onclick = () => {
+  if(document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => toast('Fullskjerm er ikke tilgjengelig her'));
+};
+document.addEventListener('fullscreenchange', () => setTimeout(sizeCanvas, 100));
+
 if(!store.get('tegnegjett-seen-help', false)){ store.set('tegnegjett-seen-help', true); showHelp(); }
 </script>
 </body>

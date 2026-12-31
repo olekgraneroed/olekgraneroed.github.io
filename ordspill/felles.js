@@ -190,7 +190,7 @@ function setupOnline(opts){
   };
   const renderLobby = () => {
     $('#lobbyPlayers').innerHTML = Net.list().map(p =>
-      `<li><span><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.id === Net.myId ? ' (deg)' : ''}</span><span class="small">${p.id === Net.hostId ? 'Vert' : ''}</span></li>`).join('');
+      `<li><span><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.id === Net.myId ? ' (deg)' : ''}</span><span class="small">${p.tv ? 'Viser spillet' : p.id === Net.hostId ? 'Vert' : ''}</span></li>`).join('');
   };
   Net.renderLobby = renderLobby;
   Net.showLobby = showLobby;
@@ -200,7 +200,10 @@ function setupOnline(opts){
   $('#joinCode').addEventListener('keydown', e => { if(e.key === 'Enter') join(); });
   $('#roomCopy').onclick = () => copy($('#roomLink').value);
   $('#lobbyStart').onclick = () => {
-    if(Net.list().length < 2 && !confirm('Du er alene i rommet. Starte likevel?')) return;
+    // en TV-skjerm (p.tv) viser bare spillet og teller ikke som spiller
+    const n = Net.list().filter(p => !p.tv).length;
+    if(!n) return toast('Ingen spillere har blitt med ennå');
+    if(n < 2 && !confirm(Net.me() && Net.me().tv ? 'Bare én spiller er med. Starte likevel?' : 'Du er alene i rommet. Starte likevel?')) return;
     opts.start();
   };
   const [k, v] = location.hash.slice(1).split('=');

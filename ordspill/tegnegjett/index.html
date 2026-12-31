@@ -84,6 +84,13 @@ body.tv #lobby .code{font-size:clamp(3.5rem,9vw,7rem);letter-spacing:.15em}
 body.tv .tvqr{display:block;margin:12px auto 4px;width:min(260px,60vw);background:#fff;padding:10px;border-radius:12px}
 body.tv .tvqr svg{display:block;width:100%;height:auto}
 body.tv #lobby .linkbox{display:none}
+.tvjoin{display:none}
+body.tv .tvjoin{display:flex;align-items:center;gap:14px;flex:none;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+body.tv .tvjoin-qr{width:clamp(70px,6.5vw,110px);flex:none;background:#fff;padding:4px;border-radius:8px}
+body.tv .tvjoin-qr:empty{display:none}
+body.tv .tvjoin-qr svg{display:block;width:100%;height:auto}
+body.tv .tvjoin-code{font-family:ui-monospace,monospace;font-weight:800;font-size:clamp(1.8rem,2.8vw,2.8rem);letter-spacing:.14em;line-height:1.15}
+body.tv .tvjoin .small{font-size:clamp(.8rem,.95vw,1rem)}
 body.tv #lobbyPlayers li{font-size:1.2rem}
 @media (min-width:860px){
   .main{flex-direction:row;padding:12px}
@@ -149,6 +156,7 @@ body.tv #lobbyPlayers li{font-size:1.2rem}
         <div class="tools" id="tools" hidden></div>
       </div>
       <div class="right">
+        <div class="tvjoin" id="tvJoin"><div class="tvjoin-qr" id="tvJoinQr"></div><div><div class="small">Bli med på mobilen</div><div class="tvjoin-code" id="tvJoinCode"></div><div class="small" id="tvJoinUrl"></div></div></div>
         <div class="plrow" id="plrow"></div>
         <div class="chat" id="chat"></div>
         <form class="inrow" id="form" autocomplete="off">
@@ -586,7 +594,7 @@ function setTv(on){
   $('#fsBtn').hidden = !on;
   $('#tvHint').hidden = !on;
   if(!on){
-    $('#tvQr').innerHTML = '';
+    $('#tvQr').innerHTML = $('#tvJoinQr').innerHTML = '';
     if(wakeLock){ wakeLock.release().catch(() => {}); wakeLock = null; }
     if(document.fullscreenElement) document.exitFullscreen().catch(() => {});
   } else if(navigator.wakeLock){
@@ -608,11 +616,14 @@ function loadQrLib(){
 function showTvLobby(){
   Net.showLobby();
   const link = location.origin + location.pathname + '#rom=' + Net.code;
-  $('#tvHint').textContent = link.replace(/^https?:\/\//, '').replace('#rom=' + Net.code, '');
+  const url = link.replace(/^https?:\/\//, '').replace('#rom=' + Net.code, '');
+  $('#tvHint').textContent = url;
+  // romkoden står også i hjørnet under spillet, så folk kan bli med underveis
+  $('#tvJoinCode').textContent = Net.code; $('#tvJoinUrl').textContent = url;
   loadQrLib().then(() => {
     if(!tvMode || typeof qrcode !== 'function') return;
     const q = qrcode(0, 'M'); q.addData(link); q.make();
-    $('#tvQr').innerHTML = q.createSvgTag({cellSize:4, margin:2, scalable:true});
+    $('#tvQr').innerHTML = $('#tvJoinQr').innerHTML = q.createSvgTag({cellSize:4, margin:2, scalable:true});
   }).catch(() => {});
 }
 $('#tvBtn').onclick = () => {

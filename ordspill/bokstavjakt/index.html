@@ -404,6 +404,7 @@ Net.handlers.hostMsg = (from, m) => {
   }
 };
 Net.handlers.msg = m => {
+  if(m.t === 'round' && R && R.mode === 'online' && R.seed === m.seed && !R.over) return; // samme runde som vi allerede spiller
   if(m.t === 'round') startRound({mode:'online', seed:m.seed, size:m.size, time:m.time, scoring:m.scoring, el:m.el});
   else if(m.t === 'score' && R){ R.scores[m.id] = {n:m.n, pts:m.pts}; renderScores(); }
   else if(m.t === 'result' && R){ R.names = m.names; R.playing = false; showResults(m.words); }
@@ -412,6 +413,8 @@ Net.handlers.join = id => {
   if(H.round){ H.words[id] = []; Net.sendTo(id, {t:'round', ...H.round, el:Date.now() - H.round.started}); }
 };
 Net.handlers.leave = id => { if(H.round){ delete H.words[id]; H.done.delete(id); hostMaybeEnd(); } };
+// koblet til igjen midt i runden: behold ordene, bare send runden på nytt
+Net.handlers.back = id => { if(H.round) Net.sendTo(id, {t:'round', ...H.round, el:Date.now() - H.round.started}); };
 Net.handlers.players = () => {
   if($('#lobby').classList.contains('on')) Net.renderLobby();
   else if(!R && Net.online && !$('#game').classList.contains('on')) Net.showLobby();

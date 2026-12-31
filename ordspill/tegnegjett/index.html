@@ -41,6 +41,8 @@ canvas.can{cursor:crosshair}
 .pchip b{font-variant-numeric:tabular-nums}
 .pchip.ok{border-color:var(--correct);background:rgba(58,157,93,.15)}
 .pchip.dr{border-color:var(--accent)}
+.pchip.off{opacity:.45}
+.pchip.off::after{content:"💤"}
 .chat{flex:1;min-height:70px;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-size:.92rem}
 .chat div{padding:2px 0;line-height:1.35;word-wrap:break-word}
 .chat .sys{color:var(--muted);font-style:italic}
@@ -191,6 +193,7 @@ function maskOf(word, shown){
 
 /* En TV-skjerm er med i rommet, men tegner, gjetter og teller ikke. */
 const players = () => Net.list().filter(p => !p.tv);
+const online = id => Net.players[id] && !Net.players[id].off; // frakoblede beholder plassen, men hoppes over
 let tvMode = false;
 
 /* ---------- Verten styrer spillet ---------- */
@@ -218,8 +221,8 @@ function nextTurn(){
     H.idx++;
     if(H.idx >= H.order.length){ H.idx = 0; H.round++; }
     if(H.round > H.cfg.rounds) return hostEnd();
-  } while(!Net.players[H.order[H.idx]]);
-  Object.assign(H, {phase:'choose', drawer:H.order[H.idx], word:'', shown:[], guessed:{}, gained:{}, ops:[], deadline:Date.now() + CHOOSE_MS});
+  } while(!online(H.order[H.idx]));
+  Object.assign(H, {offSince:0, phase:'choose', drawer:H.order[H.idx], word:'', shown:[], guessed:{}, gained:{}, ops:[], deadline:Date.now() + CHOOSE_MS});
   H.options = pickWords();
   Net.broadcast({t:'ops', ops:[], reset:1});
   publish();
@@ -258,6 +261,13 @@ function hostEnd(){
 setInterval(() => {
   if(!H.active || !Net.host) return;
   const now = Date.now();
+  // tegneren er borte: vent litt, så går turen videre
+  if(H.phase === 'choose' || H.phase === 'draw'){
+    if(Net.players[H.drawer] && Net.players[H.drawer].off){
+      H.offSince = H.offSince || now;
+      if(now - H.offSince > 20000) return hostEndTurn('Tegneren mistet forbindelsen.');
+    } else H.offSince = 0;
+  }
   if(H.phase === 'choose' && now > H.deadline) hostPick(Math.floor(Math.random() * 3));
   else if(H.phase === 'draw'){
     if(!Net.players[H.drawer]) return hostEndTurn('Tegneren forlot spillet.');
@@ -287,7 +297,7 @@ function hostGuess(from, raw){
     H.guessed[from] = n + 1; H.scores[from] = (H.scores[from] || 0) + pts; H.gained[from] = pts;
     Net.broadcast({t:'chat', id:from, kind:'good', s:`gjettet riktig! +${pts}`});
     Net.sendTo(from, {t:'word', w:H.word});
-    const guessers = players().filter(p => p.id !== H.drawer);
+    const guessers = players().filter(p => p.id !== H.drawer && !p.off);
     if(guessers.every(p => H.guessed[p.id])) return hostEndTurn('Alle gjettet ordet!');
     return publish();
   }
@@ -311,7 +321,15 @@ Net.handlers.join = id => {
   Net.sendTo(id, {t:'ops', ops:H.ops, reset:1});
   Net.broadcast({t:'chat', kind:'sys', s:`${Net.players[id].name} ble med – får tegne i neste tur.`});
 };
-Net.handlers.leave = () => { if(H.active && H.phase === 'draw'){ const g = players().filter(p => p.id !== H.drawer); if(g.length && g.every(p => H.guessed[p.id])) hostEndTurn('Alle gjettet ordet!'); } };
+Net.handlers.leave = Net.handlers.away = () => { if(H.active && H.phase === 'draw'){ const g = players().filter(p => p.id !== H.drawer && !p.off); if(g.length && g.every(p => H.guessed[p.id])) hostEndTurn('Alle gjettet ordet!'); } };
+// koblet til igjen: få tilbake spillet, tegningen og ordet hvis man skal vite det
+Net.handlers.back = id => {
+  if(!H.active) return;
+  Net.sendTo(id, publicState());
+  Net.sendTo(id, {t:'ops', ops:H.ops, reset:1});
+  if(id === H.drawer && H.phase === 'choose') Net.sendTo(id, {t:'choose', options:H.options, rem:H.deadline - Date.now()});
+  if(H.phase === 'draw' && (id === H.drawer || H.guessed[id])) Net.sendTo(id, {t:'word', w:H.word});
+};
 
 /* ---------- Hos alle spillere ---------- */
 let G = null; // {phase, drawer, mask, word, deadline, total, scores, guessed, round, rounds}
@@ -320,6 +338,7 @@ Net.handlers.msg = m => {
   if(m.t === 'st'){
     const prev = G;
     G = {...m, deadline:Date.now() + m.rem};
+    if(prev && (prev.drawer !== G.drawer || prev.round !== G.round)) myWord = '';
     if(!$('#game').classList.contains('on')){ closeModal(); showScreen('game'); requestAnimationFrame(sizeCanvas); }
     if(prev && prev.phase === 'end') closeModal();
     if(G.phase === 'choose' && (!prev || prev.phase !== 'choose' || prev.drawer !== G.drawer)){
@@ -376,7 +395,7 @@ function render(){
 function renderPlayers(){
   if(!G || solo) return;
   const list = players().sort((a, b) => (G.scores[b.id] || 0) - (G.scores[a.id] || 0));
-  $('#plrow').innerHTML = list.map(p => `<span class="pchip${G.guessed.includes(p.id) ? ' ok' : ''}${p.id === G.drawer ? ' dr' : ''}">
+  $('#plrow').innerHTML = list.map(p => `<span class="pchip${G.guessed.includes(p.id) ? ' ok' : ''}${p.id === G.drawer ? ' dr' : ''}${p.off ? ' off' : ''}" title="${p.off ? 'Frakoblet' : ''}">
     <span class="dot" style="background:${p.color};margin:0"></span>${p.id === G.drawer ? '✏️ ' : ''}${esc(p.name)}${p.id === Net.myId ? ' (deg)' : ''} <b>${G.scores[p.id] || 0}</b>${G.guessed.includes(p.id) ? ' ✓' : ''}</span>`).join('');
 }
 setInterval(() => {

@@ -81,68 +81,208 @@ function buildKeyboard(el, onKey, enterLabel = 'Enter'){
    Verten bestemmer: klienter sender handlinger med Net.act(), verten behandler dem i
    handlers.hostMsg(fra, melding) og sender ut med Net.broadcast(), som også leveres til verten selv. */
 const Net = {
-  peer:null, host:false, conns:{}, conn:null, code:'', myId:'', players:{}, prefix:'',
-  handlers:{ hostMsg(){}, msg(){}, players(){}, join(){}, leave(){} },
+  peer:null, host:false, conns:{}, conn:null, code:'', myId:'', players:{}, prefix:'', banned:{}, _gone:{},
+  /* away(id): mistet forbindelsen (plassen holdes av) · back(id): koblet til igjen · leave(id): fjernet for godt */
+  handlers:{ hostMsg(){}, msg(){}, players(){}, join(){}, leave(){}, away(){}, back(id){ Net.handlers.join(id); } },
   get online(){ return !!this.peer; },
   get hostId(){ return this.prefix + this.code; },
   me(){ return this.players[this.myId]; },
   list(){ return Object.entries(this.players).map(([id, p]) => ({id, ...p})); },
   randCode(){ const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from({length:5}, () => a[Math.floor(Math.random() * a.length)]).join(''); },
   ready(){ if(window.Peer) return true; toast('Kunne ikke laste online-modulen. Sjekk nettforbindelsen.'); return false; },
+  /* Forlater rommet med vilje */
   leave(){
-    try{ Object.values(this.conns).forEach(c => c.close()); this.conn && this.conn.close(); this.peer && this.peer.destroy(); }catch{}
-    Object.assign(this, {peer:null, host:false, conns:{}, conn:null, code:'', myId:'', players:{}});
+    if(!this.host && this.conn && this.conn.open) try{ this.conn.send({t:'_bye', gone:1}); }catch{}
+    const conns = Object.values(this.conns), conn = this.conn, peer = this.peer;
+    clearTimeout(this._retryT); Object.values(this._gone).forEach(clearTimeout);
+    Object.assign(this, {peer:null, host:false, conns:{}, conn:null, code:'', myId:'', players:{}, banned:{}, _gone:{}, _joined:false, _waiting:false});
+    Session.clear(); netBar(false);
+    // lukk litt senere, så avskjedsmeldingen rekker fram
+    setTimeout(() => { try{ conns.forEach(c => c.close()); conn && conn.close(); peer && peer.destroy(); }catch{} }, conn ? 150 : 0);
+  },
+  /* Fanen lukkes eller lastes på nytt: verten holder av plassen en stund */
+  unload(){
+    if(!this.peer) return;
+    if(this.host){ this.leave(); return; }
+    try{ this.conn && this.conn.open && this.conn.send({t:'_bye'}); this.peer.destroy(); }catch{}
   },
   color(){ const used = new Set(Object.values(this.players).map(p => p.color)); return COLORS.find(c => !used.has(c)) || pick(COLORS); },
+
+  /* ----- Vert ----- */
   create(name, onOpen, tries = 0){
     if(!this.ready()) return;
     this.leave(); this.host = true; this.code = this.randCode();
+    let opened = false;
     const peer = this.peer = new Peer(this.hostId, {debug:0});
-    peer.on('open', id => { this.myId = id; this.players = {[id]: {name, color:COLORS[0]}}; onOpen(); this.handlers.players(); });
+    peer.on('open', id => {
+      if(this.peer !== peer) return;
+      netBar(false);
+      if(opened) return; // koblet til signalserveren igjen
+      opened = true;
+      this.myId = id; this.players = {[id]: {name, color:COLORS[0]}}; onOpen(); this.handlers.players();
+    });
     peer.on('connection', c => {
+      c._seen = Date.now();
       c.on('data', d => this._hostRecv(c, d));
-      c.on('close', () => {
-        if(!this.conns[c.peer]) return;
-        const p = this.players[c.peer];
-        delete this.conns[c.peer]; delete this.players[c.peer];
-        if(p) toast(`${p.name} forlot rommet`);
-        this.handlers.leave(c.peer); this.sendPlayers();
-      });
+      c.on('close', () => this._lost(c._key, c));
       c.on('error', () => {});
     });
-    peer.on('error', e => { if(e.type === 'unavailable-id' && tries < 3) return this.create(name, onOpen, tries + 1); this._error(e); });
-  },
-  join(code, name, onOpen){
-    if(!this.ready()) return;
-    code = code.trim().toUpperCase(); if(code.length !== 5) return toast('Romkoden har 5 tegn');
-    this.leave(); this.code = code;
-    const peer = this.peer = new Peer({debug:0});
-    toast('Kobler til …');
-    peer.on('open', id => {
-      this.myId = id;
-      const c = this.conn = peer.connect(this.hostId, {reliable:true});
-      c.on('open', () => { c.send({t:'join', name}); onOpen(); });
-      c.on('data', d => {
-        if(d.t === 'players'){ this.players = d.players; this.handlers.players(); }
-        else this.handlers.msg(d);
-      });
-      c.on('close', () => { if(this.conn === c){ toast('Forbindelsen til verten ble brutt'); this.leave(); this.onDrop && this.onDrop(); } });
+    // mister vi signalserveren, beholder vi rommet og kobler til igjen
+    const again = () => setTimeout(() => {
+      if(this.peer === peer && !peer.destroyed && peer.disconnected) try{ peer.reconnect(); }catch{}
+    }, 2000);
+    peer.on('disconnected', again);
+    peer.on('error', e => {
+      if(this.peer !== peer) return;
+      if(!opened){
+        if(e.type === 'unavailable-id' && tries < 3) return this.create(name, onOpen, tries + 1);
+        return this._error(e);
+      }
+      if(e.type !== 'peer-unavailable') again();
     });
-    peer.on('error', e => this._error(e));
   },
   _hostRecv(c, d){
     if(!d || typeof d !== 'object') return;
+    c._seen = Date.now();
+    if(d.t === '_ping') return;
     if(d.t === 'join'){
-      this.conns[c.peer] = c;
-      this.players[c.peer] = {name:String(d.name || 'Spiller').slice(0, 16), color:this.color()};
-      this.sendPlayers(); this.handlers.join(c.peer);
-    } else if(this.players[c.peer]) this.handlers.hostMsg(c.peer, d);
+      const key = typeof d.key === 'string' && /^[\w-]{4,40}$/.test(d.key) && d.key !== this.myId ? d.key : c.peer;
+      if(this.banned[key]){ try{ c.send({t:'_kicked'}); }catch{} setTimeout(() => { try{ c.close(); }catch{} }, 400); return; }
+      const old = this.conns[key];
+      c._key = key; this.conns[key] = c;
+      if(old && old !== c) try{ old.close(); }catch{}
+      clearTimeout(this._gone[key]);
+      const name = String(d.name || 'Spiller').slice(0, 16), p = this.players[key];
+      if(p){
+        const was = p.off; delete p.off; p.name = name;
+        if(was) toast(`${p.name} er tilbake`);
+        this.sendPlayers(); this.handlers.back(key);
+      } else {
+        this.players[key] = {name, color:this.color()};
+        this.sendPlayers(); this.handlers.join(key);
+      }
+      return;
+    }
+    const key = c._key;
+    if(!key || this.conns[key] !== c || !this.players[key]) return;
+    if(d.t === '_bye') return d.gone ? this._remove(key, ' forlot rommet') : this._lost(key, c, 45000);
+    this.handlers.hostMsg(key, d);
+  },
+  /* En spiller mistet forbindelsen: hold av plassen (5 min, eller til verten fjerner dem) */
+  _lost(key, c, ms = 300000){
+    if(!key || this.conns[key] !== c) return;
+    delete this.conns[key];
+    try{ c.close(); }catch{}
+    const p = this.players[key]; if(!p) return;
+    p.off = true;
+    toast(`${p.name} mistet forbindelsen`);
+    this.handlers.away(key); this.sendPlayers();
+    clearTimeout(this._gone[key]);
+    this._gone[key] = setTimeout(() => { if(this.players[key] && this.players[key].off) this._remove(key, ' forlot rommet'); }, ms);
+  },
+  _remove(key, why){
+    const p = this.players[key], c = this.conns[key];
+    if(!p) return;
+    delete this.players[key]; delete this.conns[key]; clearTimeout(this._gone[key]);
+    try{ c && c.close(); }catch{}
+    if(why) toast(p.name + why);
+    this.handlers.leave(key); this.sendPlayers();
+  },
+  /* Verten fjerner en spiller. De kan ikke bli med igjen i dette rommet. */
+  kick(key){
+    if(!this.host || key === this.myId || !this.players[key]) return;
+    const c = this.conns[key];
+    this.banned[key] = 1;
+    try{ c && c.open && c.send({t:'_kicked'}); }catch{}
+    delete this.conns[key];
+    setTimeout(() => { try{ c && c.close(); }catch{} }, 400);
+    this._remove(key, ' ble fjernet fra rommet');
+  },
+
+  /* ----- Spiller ----- */
+  join(code, name, onOpen){
+    if(!this.ready()) return;
+    code = code.trim().toUpperCase(); if(code.length !== 5) return toast('Romkoden har 5 tegn');
+    this.leave();
+    Object.assign(this, {code, _name:name, myId:tabKey(), _onJoined:onOpen, _joined:false, _fails:0, _tries:0});
+    toast('Kobler til …');
+    this._connect();
+  },
+  _connect(){
+    clearTimeout(this._retryT); this._waiting = false;
+    try{ this.conn && this.conn.close(); this.peer && this.peer.destroy(); }catch{}
+    this.conn = null;
+    const peer = this.peer = new Peer({debug:0});
+    const fail = hostGone => { if(this.peer === peer && !this.host) this._retry(hostGone); };
+    this._retryT = setTimeout(() => fail(false), 10000); // fikk ikke kontakt i tide
+    peer.on('open', () => {
+      if(this.peer !== peer) return;
+      const c = peer.connect(this.hostId, {reliable:true});
+      c.on('open', () => {
+        if(this.peer !== peer) return;
+        clearTimeout(this._retryT);
+        this.conn = c; this._seen = Date.now(); this._tries = 0; this._fails = 0;
+        c.send({t:'join', name:this._name, key:this.myId});
+      });
+      c.on('data', d => {
+        if(this.conn !== c || !d || typeof d !== 'object') return;
+        this._seen = Date.now();
+        if(d.t === '_ping') return;
+        if(d.t === '_kicked'){ toast('Verten fjernet deg fra rommet'); return this._drop(); }
+        if(d.t === 'players'){
+          this.players = d.players; netBar(false);
+          if(!this._joined){
+            this._joined = true;
+            Session.save({prefix:this.prefix, code:this.code, name:this._name});
+            history.replaceState(null, '', location.pathname + '#rom=' + this.code);
+            if(this._onJoined) this._onJoined();
+          }
+          this.handlers.players();
+        } else this.handlers.msg(d);
+      });
+      c.on('close', () => { if(this.conn === c) fail(false); });
+      c.on('error', () => {});
+    });
+    peer.on('error', e => fail(e.type === 'peer-unavailable'));
+  },
+  _retry(hostGone){
+    clearTimeout(this._retryT);
+    try{ this.conn && this.conn.close(); }catch{}
+    this.conn = null;
+    if(!this._joined){
+      toast(hostGone ? 'Fant ikke rommet – sjekk koden' : 'Får ikke kontakt med rommet');
+      return this._drop();
+    }
+    if(hostGone && ++this._fails >= 6){ toast('Rommet finnes ikke lenger'); return this._drop(); }
+    netBar(true);
+    // i bakgrunnen venter vi til skjermen er tilbake
+    if(document.hidden){ this._waiting = true; return; }
+    this._tries++;
+    this._retryT = setTimeout(() => this._connect(), Math.min(800 * this._tries, 4000));
+  },
+  _drop(){ this.leave(); this.onDrop && this.onDrop(); },
+
+  /* Livstegn hvert 2,5 sekund begge veier, så døde forbindelser oppdages */
+  _beat(){
+    const now = Date.now(), slept = now - (this._tick || now) > 6000;
+    this._tick = now;
+    if(!this.peer) return;
+    if(this.host){
+      for(const [key, c] of Object.entries(this.conns)){
+        if(slept) c._seen = now; // det var vi som sov, ikke de
+        if(now - c._seen > 10000) this._lost(key, c);
+        else try{ c.open && c.send({t:'_ping'}); }catch{}
+      }
+    } else if(this.conn){
+      if(now - this._seen > 8000) this._retry(false);
+      else try{ this.conn.open && this.conn.send({t:'_ping'}); }catch{}
+    }
   },
   _error(e){
     const m = e.type === 'peer-unavailable' ? 'Fant ikke rommet – sjekk koden' :
               e.type === 'network' || e.type === 'server-error' ? 'Får ikke kontakt med server' : 'Nettverksfeil: ' + e.type;
     toast(m);
-    if(['peer-unavailable', 'network', 'server-error'].includes(e.type)){ this.leave(); this.onDrop && this.onDrop(); }
+    this._drop();
   },
   sendPlayers(){ this.broadcast({t:'players', players:this.players}); },
   /* Spill uten nett: man er sin egen vert. */
@@ -164,9 +304,36 @@ const Net = {
     else try{ this.conn && this.conn.open && this.conn.send(m); }catch{}
   }
 };
+setInterval(() => Net._beat(), 2500);
 
-/* Si fra til de andre med en gang når fanen lukkes */
-addEventListener('pagehide', () => Net.leave());
+/* Fast id for denne fanen, så verten kjenner deg igjen når du kobler til på nytt */
+function tabKey(){
+  let k = '';
+  try{ k = sessionStorage.getItem('ordspill-id') || ''; }catch{}
+  if(!/^k[\w]{8,}$/.test(k)){ k = 'k' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); try{ sessionStorage.setItem('ordspill-id', k); }catch{} }
+  return k;
+}
+/* Husker rommet, så siden kobler seg til igjen hvis mobilen laster den på nytt */
+const Session = {
+  save(s){ try{ sessionStorage.setItem('ordspill-rom', JSON.stringify({...s, t:Date.now()})); }catch{} },
+  get(){ try{ return JSON.parse(sessionStorage.getItem('ordspill-rom')); }catch{ return null; } },
+  clear(){ try{ sessionStorage.removeItem('ordspill-rom'); }catch{} }
+};
+function netBar(on){
+  let b = document.getElementById('netBar');
+  if(!b){ if(!on) return; b = document.createElement('div'); b.id = 'netBar'; b.className = 'netbar'; b.textContent = 'Mistet forbindelsen – kobler til igjen …'; document.body.appendChild(b); }
+  b.hidden = !on;
+}
+/* Tilbake til siden: sjekk forbindelsen med en gang */
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden || !Net.peer) return;
+  if(Net.host){ if(Net.peer.disconnected && !Net.peer.destroyed) try{ Net.peer.reconnect(); }catch{} return; }
+  if(Net._waiting) return Net._connect();
+  // har vi ikke hørt fra verten på en stund, kobler vi til på nytt hvis ingenting kommer snart
+  if(Date.now() - Net._seen > 4000) Net._seen = Math.min(Net._seen, Date.now() - 5500);
+});
+addEventListener('pagehide', e => { if(!e.persisted) Net.unload(); });
+addEventListener('pageshow', e => { if(e.persisted && Net.peer && !Net.host) Net._retry(false); });
 
 /* Kobler opp standard online-kort i menyen og lobbyen.
    opts: { prefix, nameKey, info():tekst i lobbyen for verten, start():verten trykker Start, drop():koblet fra } */
@@ -189,8 +356,7 @@ function setupOnline(opts){
     renderLobby(); showScreen('lobby');
   };
   const renderLobby = () => {
-    $('#lobbyPlayers').innerHTML = Net.list().map(p =>
-      `<li><span><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.id === Net.myId ? ' (deg)' : ''}</span><span class="small">${p.tv ? 'Viser spillet' : p.id === Net.hostId ? 'Vert' : ''}</span></li>`).join('');
+    $('#lobbyPlayers').innerHTML = playerRows();
   };
   Net.renderLobby = renderLobby;
   Net.showLobby = showLobby;
@@ -206,8 +372,47 @@ function setupOnline(opts){
     if(n < 2 && !confirm(Net.me() && Net.me().tv ? 'Bare én spiller er med. Starte likevel?' : 'Du er alene i rommet. Starte likevel?')) return;
     opts.start();
   };
+  // verten kan fjerne spillere, både i lobbyen og under spillet
+  const kick = e => {
+    const b = e.target.closest('[data-kick]'); if(!b) return;
+    const p = Net.players[b.dataset.kick]; if(!p) return;
+    if(confirm(`Fjerne ${p.name} fra rommet?`)){ Net.kick(b.dataset.kick); renderLobby(); renderNetPanel(); }
+  };
+  $('#lobbyPlayers').addEventListener('click', kick);
+  const panel = document.createElement('div');
+  panel.className = 'modal'; panel.id = 'netPanel';
+  panel.innerHTML = '<div class="box"><h2>Spillere</h2><ul class="players" id="netPanelList"></ul><p class="small">Frakoblede spillere beholder plassen og poengene i fem minutter, så de kan komme tilbake. Fjernede spillere kan ikke bli med igjen i dette rommet.</p><div class="btns" style="margin-top:12px"><button class="btn sec" id="netPanelClose">Lukk</button></div></div>';
+  document.body.appendChild(panel);
+  const renderNetPanel = () => { if(panel.classList.contains('on')) $('#netPanelList').innerHTML = playerRows(); };
+  panel.addEventListener('click', e => { if(e.target === panel || e.target.id === 'netPanelClose') panel.classList.remove('on'); else kick(e); });
+  const hdr = $('.hdr-right');
+  if(hdr){
+    const btn = document.createElement('button');
+    btn.className = 'iconbtn'; btn.id = 'netPlayersBtn'; btn.title = 'Spillere'; btn.textContent = '👥'; btn.hidden = true;
+    btn.onclick = () => { panel.classList.add('on'); renderNetPanel(); };
+    hdr.insertBefore(btn, hdr.firstChild);
+    setInterval(() => {
+      btn.hidden = !(Net.host && Net.online && !$('#menu').classList.contains('on') && !$('#lobby').classList.contains('on'));
+      if(btn.hidden) panel.classList.remove('on'); else renderNetPanel();
+    }, 1000);
+  }
+
   const [k, v] = location.hash.slice(1).split('=');
-  if(k === 'rom' && v){ $('#joinCode').value = v.toUpperCase(); toast('Skriv navnet ditt og trykk «Bli med»'); }
+  const code = k === 'rom' && v ? v.toUpperCase() : '';
+  const sess = Session.get();
+  if(sess && sess.prefix === Net.prefix && Date.now() - sess.t < 4 * 3600e3 && (!code || code === sess.code)){
+    // siden ble lastet på nytt mens vi var i et rom: bli med igjen automatisk
+    const go = () => { if(!Net.online && window.Peer) Net.join(sess.code, sess.name, () => { if(opts.joined) opts.joined(); }); };
+    if(document.readyState === 'complete') go(); else addEventListener('load', go, {once:true});
+  } else if(code){ $('#joinCode').value = code; toast('Skriv navnet ditt og trykk «Bli med»'); }
+}
+/* Spillerliste for lobbyen og spillerpanelet */
+function playerRows(){
+  return Net.list().map(p => {
+    const tag = p.tv ? 'Viser spillet' : p.id === Net.hostId ? 'Vert' : p.off ? 'frakoblet' : '';
+    const kick = Net.host && p.id !== Net.myId ? `<button class="kick" data-kick="${esc(p.id)}" title="Fjern ${esc(p.name)}">Fjern</button>` : '';
+    return `<li class="${p.off ? 'off' : ''}"><span><span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.id === Net.myId ? ' (deg)' : ''}</span><span class="small">${tag} ${kick}</span></li>`;
+  }).join('');
 }
 
 /* Segmentknapper: <div class="seg" data-key="x"><button data-v="1">…</button></div> */

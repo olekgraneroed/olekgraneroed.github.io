@@ -100,3 +100,5 @@ header h1 span{color:var(--correct)}
 .players li.off{opacity:.55}
 .kick{border:1px solid var(--line);background:var(--panel);color:var(--danger,#c92a2a);border-radius:7px;padding:3px 9px;font-size:.8rem;margin-left:6px;cursor:pointer}
 #netPanel{z-index:55}
+.netstatus{margin:8px 0 0;line-height:1.4}
+.netstatus.err{color:var(--danger)}

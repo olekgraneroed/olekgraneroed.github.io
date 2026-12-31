@@ -80,6 +80,15 @@ function buildKeyboard(el, onKey, enterLabel = 'Enter'){
 /* ---------- Online (PeerJS, stjernenett med verten i midten) ----------
    Verten bestemmer: klienter sender handlinger med Net.act(), verten behandler dem i
    handlers.hostMsg(fra, melding) og sender ut med Net.broadcast(), som også leveres til verten selv. */
+/* Servere som hjelper telefonene å finne hverandre (STUN) og videresender trafikken
+   når de ikke kan snakke direkte, f.eks. på mobildata (TURN). Flere gir større sjanse. */
+const ICE = [
+  {urls:['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']},
+  {urls:'stun:stun.cloudflare.com:3478'},
+  {urls:['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username:'peerjs', credential:'peerjsp'},
+  {urls:['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username:'openrelayproject', credential:'openrelayproject'}
+];
+const PEER_OPTS = {debug:0, config:{iceServers:ICE}};
 const Net = {
   peer:null, host:false, conns:{}, conn:null, code:'', myId:'', players:{}, prefix:'', banned:{}, _gone:{},
   /* away(id): mistet forbindelsen (plassen holdes av) · back(id): koblet til igjen · leave(id): fjernet for godt */
@@ -111,9 +120,9 @@ const Net = {
   /* ----- Vert ----- */
   create(name, onOpen, tries = 0){
     if(!this.ready()) return;
-    this.leave(); this.host = true; this.code = this.randCode();
+    this.leave(); netStatus(''); this.host = true; this.code = this.randCode();
     let opened = false;
-    const peer = this.peer = new Peer(this.hostId, {debug:0});
+    const peer = this.peer = new Peer(this.hostId, PEER_OPTS);
     peer.on('open', id => {
       if(this.peer !== peer) return;
       netBar(false);
@@ -204,17 +213,17 @@ const Net = {
     if(!this.ready()) return;
     code = code.trim().toUpperCase(); if(code.length !== 5) return toast('Romkoden har 5 tegn');
     this.leave();
-    Object.assign(this, {code, _name:name, myId:tabKey(), _onJoined:onOpen, _joined:false, _fails:0, _tries:0});
-    toast('Kobler til …');
+    Object.assign(this, {code, _name:name, myId:tabKey(), _onJoined:onOpen, _joined:false, _fails:0, _tries:0, _initTries:0, _lastErr:''});
+    netStatus(`Kobler til rom ${code} …`);
     this._connect();
   },
   _connect(){
     clearTimeout(this._retryT); this._waiting = false;
     try{ this.conn && this.conn.close(); this.peer && this.peer.destroy(); }catch{}
     this.conn = null;
-    const peer = this.peer = new Peer({debug:0});
+    const peer = this.peer = new Peer(PEER_OPTS);
     const fail = hostGone => { if(this.peer === peer && !this.host) this._retry(hostGone); };
-    this._retryT = setTimeout(() => fail(false), 10000); // fikk ikke kontakt i tide
+    this._retryT = setTimeout(() => fail(false), this._joined ? 10000 : 15000); // fikk ikke kontakt i tide
     peer.on('open', () => {
       if(this.peer !== peer) return;
       const c = peer.connect(this.hostId, {reliable:true});
@@ -232,7 +241,7 @@ const Net = {
         if(d.t === 'players'){
           this.players = d.players; netBar(false);
           if(!this._joined){
-            this._joined = true;
+            this._joined = true; netStatus('');
             Session.save({prefix:this.prefix, code:this.code, name:this._name});
             history.replaceState(null, '', location.pathname + '#rom=' + this.code);
             if(this._onJoined) this._onJoined();
@@ -240,17 +249,30 @@ const Net = {
           this.handlers.players();
         } else this.handlers.msg(d);
       });
-      c.on('close', () => { if(this.conn === c) fail(false); });
-      c.on('error', () => {});
+      // forbindelsen kunne ikke settes opp (f.eks. nettverk som stenger for direkte kontakt)
+      c.on('close', () => { if(this.conn === c || !this._joined) fail(false); });
+      c.on('error', e => { this._lastErr = (e && e.type) || 'conn'; });
     });
-    peer.on('error', e => fail(e.type === 'peer-unavailable'));
+    peer.on('error', e => { this._lastErr = e.type; fail(e.type === 'peer-unavailable'); });
   },
   _retry(hostGone){
     clearTimeout(this._retryT);
     try{ this.conn && this.conn.close(); }catch{}
     this.conn = null;
     if(!this._joined){
-      toast(hostGone ? 'Fant ikke rommet – sjekk koden' : 'Får ikke kontakt med rommet');
+      if(hostGone){
+        netStatus(`Fant ikke rom ${this.code}. Sjekk koden, og at verten fortsatt har rommet åpent.`, true);
+        toast('Fant ikke rommet – sjekk koden');
+        return this._drop();
+      }
+      // prøv noen ganger før vi gir opp; første forsøk feiler av og til
+      if(++this._initTries < 3){
+        netStatus(`Får ikke kontakt ennå – prøver igjen (${this._initTries + 1} av 3) …`);
+        this._retryT = setTimeout(() => this._connect(), 1000);
+        return;
+      }
+      netStatus(connectHelp(this._lastErr), true);
+      toast('Får ikke kontakt med rommet');
       return this._drop();
     }
     if(hostGone && ++this._fails >= 6){ toast('Rommet finnes ikke lenger'); return this._drop(); }
@@ -319,6 +341,17 @@ const Session = {
   get(){ try{ return JSON.parse(sessionStorage.getItem('ordspill-rom')); }catch{ return null; } },
   clear(){ try{ sessionStorage.removeItem('ordspill-rom'); }catch{} }
 };
+/* Varig beskjed under «Bli med», så man ser hva som skjer */
+function netStatus(text, err){
+  const el = document.getElementById('netStatus'); if(!el) return;
+  el.hidden = !text; el.textContent = text; el.classList.toggle('err', !!err);
+}
+function connectHelp(type){
+  const t = type ? ` (${type})` : '';
+  if(['network', 'server-error', 'socket-error', 'socket-closed'].includes(type))
+    return `Får ikke kontakt med serveren som setter opp rommene. Sjekk nettet og prøv igjen om litt.${t}`;
+  return `Fikk ikke satt opp forbindelsen til verten. Det skjer oftest på mobildata eller nettverk med streng brannmur. Prøv å koble både deg og verten til samme wifi, eller bytt mellom wifi og mobildata, og trykk «Bli med» igjen.${t}`;
+}
 function netBar(on){
   let b = document.getElementById('netBar');
   if(!b){ if(!on) return; b = document.createElement('div'); b.id = 'netBar'; b.className = 'netbar'; b.textContent = 'Mistet forbindelsen – kobler til igjen …'; document.body.appendChild(b); }
@@ -363,6 +396,9 @@ function setupOnline(opts){
   $('#hostBtn').onclick = () => { const n = needName(); if(n) Net.create(n, showLobby); };
   const join = () => { const n = needName(); if(n) Net.join($('#joinCode').value, n, () => { if(opts.joined) opts.joined(); }); };
   $('#joinBtn').onclick = join;
+  const st = document.createElement('p');
+  st.id = 'netStatus'; st.className = 'small netstatus'; st.hidden = true;
+  $('#joinBtn').parentNode.after(st);
   $('#joinCode').addEventListener('keydown', e => { if(e.key === 'Enter') join(); });
   $('#roomCopy').onclick = () => copy($('#roomLink').value);
   $('#lobbyStart').onclick = () => {

@@ -163,7 +163,7 @@ function publish(){
   // hver spiller får vite hvilke valg som er deres egne
   Net.list().forEach(p => Net.sendTo(p.id, {...st, mine:H.phase === 'vote' ? H.options.filter(o => o.by.includes(p.id)).map(o => o.k) : [], myDef:H.defs[p.id] || '', myVote:H.votes[p.id] || ''}));
 }
-const everyone = () => Net.list().map(p => p.id);
+const everyone = () => Net.list().filter(p => !p.off).map(p => p.id); // venter ikke på frakoblede
 setInterval(() => {
   if(!H.active || !Net.host || !H.deadline || Date.now() < H.deadline) return;
   if(H.phase === 'write') startVote();
@@ -186,7 +186,7 @@ Net.handlers.hostMsg = (from, m) => {
   } else if(m.t === 'next' && from === Net.myId && H.phase === 'reveal') nextWord();
 };
 Net.handlers.join = id => { if(H.active){ H.scores[id] = H.scores[id] || 0; publish(); } };
-Net.handlers.leave = id => {
+Net.handlers.leave = Net.handlers.away = id => {
   if(!H.active) return;
   if(H.phase === 'write' && everyone().length && everyone().every(i => H.defs[i])) startVote();
   else if(H.phase === 'vote'){ const cv = everyone().filter(i => H.options.some(x => !x.by.includes(i))); if(cv.length && cv.every(i => H.votes[i])) finishVote(); }
